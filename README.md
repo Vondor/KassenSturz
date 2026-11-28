@@ -43,7 +43,7 @@ What the app does today, with all numbers worked out by the core and shown in yo
 - **Saving.** Transactions as CSV, and "Save the whole book" in an open format that KassenSturz can read back.
 - **Languages.** English and German.
 
-How the book is stored, and which layout is the current one, is in [`docs/BOOK_FORMAT.md`](docs/BOOK_FORMAT.md). A newer build updates a book automatically, after a backup. A book from an early development build, from before the starting layout, is turned away with a pointer to its complete export, so save one with the old build before you install a newer one (D-045, D-536). Try the app with made-up numbers only, never your own (AGENTS.md §3.1 rule 2).
+How the book is stored, and which layout is the current one, is in [`docs/BOOK_FORMAT.md`](docs/BOOK_FORMAT.md). A newer build updates a book automatically, after a backup. A book from an early development build, from before the starting layout, is turned away with a pointer to its complete export, so save one with the old build before you install a newer one (D-045, D-536).
 
 ## Trying a build from CI
 
@@ -67,7 +67,7 @@ Then, for each build you want to try:
    flatpak run io.github.vondor.KassenSturz
    ```
 
-The app also appears in the app menu. Books and settings stay in `~/.var/app/io.github.vondor.KassenSturz/` when a build is replaced or removed; an older build doesn't open a book that a newer one has updated, and a book from an early development build is turned away (see [`docs/BOOK_FORMAT.md`](docs/BOOK_FORMAT.md), D-045). Try builds with synthetic data only, never with your own (AGENTS.md §3.1 rule 2). To remove the build: `flatpak uninstall --user io.github.vondor.KassenSturz`.
+The app also appears in the app menu. Books and settings stay in `~/.var/app/io.github.vondor.KassenSturz/` when a build is replaced or removed; an older build doesn't open a book that a newer one has updated, and a book from an early development build is turned away (see [`docs/BOOK_FORMAT.md`](docs/BOOK_FORMAT.md), D-045). To remove the build: `flatpak uninstall --user io.github.vondor.KassenSturz`.
 
 ## Building
 

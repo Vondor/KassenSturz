@@ -237,7 +237,7 @@ def render_notes(
 ) -> str:
     """Render the English-only beta release notes (D-981)."""
     lines = [
-        f"Build {version} of KassenSturz. It may still have bugs: use made-up numbers or an example book only, never your own data.",
+        f"Build {version} of KassenSturz is a beta and may contain bugs. To try it, use an example book or a copy of your household book.",
         "",
         f"How to install it: follow the install sheet for your system in [docs/testing](https://github.com/{repo}/tree/{tag}/docs/testing).",
         "",
@@ -469,7 +469,8 @@ def run_self_test() -> int:
             baseline=baseline,
             repo_dir=repo1,
         )
-        assert "Build 0.260105.0 of KassenSturz." in notes
+        assert "Build 0.260105.0 of KassenSturz is a beta and may contain bugs." in notes
+        assert "an example book or a copy of your household book" in notes
         assert f"Commit: `{sha5}`" in notes
         assert "Changes since v0.260102.0:" in notes
         assert "- fix: preserve filter on refresh" in notes

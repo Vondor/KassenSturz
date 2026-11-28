@@ -1063,7 +1063,7 @@ fn receipt_inbox_request_without_folders_guides_to_settings_and_keeps_bill_tools
             ]),
             says(
                 "Filing bills from the receipt inbox is not set up yet. Please choose both \
-                 folders under Inbox and archive for bills in Settings › AI. Because I cannot \
+                 folders under Have KassenSturz file new bills in Settings › AI. Because I cannot \
                  read the invoices yet, I skipped the request and prepared no tags.",
             ),
         ],
@@ -1108,7 +1108,7 @@ fn receipt_inbox_request_without_folders_guides_to_settings_and_keeps_bill_tools
         .iter()
         .find(|message| message.role == Role::System)
         .expect("system prompt");
-    assert!(system.content.contains("Inbox and archive for bills"));
+    assert!(system.content.contains("Have KassenSturz file new bills"));
     assert!(system.content.contains("Settings › AI"));
     assert!(!system.content.contains("over MCP"));
     assert!(system.content.contains(

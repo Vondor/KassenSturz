@@ -414,7 +414,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: grid.isOn("AllowFileBills", grid.revision)
         type: Kirigami.MessageType.Warning
-        text: grid.i18nContext.i18nc("@info", "The built-in chat and your external AI tools can now read bills in your inbox and prepare moving them into your archive. Nothing moves until you confirm. Each file is copied and checked first and removed from the inbox only after your book is saved, and Undo moves it back. Choose the two folders under \"Inbox and archive for bills\" below.")
+        text: grid.i18nContext.i18nc("@info", "The built-in chat and your external AI tools can now read bills in your inbox and prepare moving them into your archive. Nothing moves until you confirm. Each file is copied and checked first and removed from the inbox only after your book is saved, and Undo moves it back. Choose the inbox and archive folders below.")
     }
 
     // The plain warning of D-709: the AI writes what a custom chart draws.

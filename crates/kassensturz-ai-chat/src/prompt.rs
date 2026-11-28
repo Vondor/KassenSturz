@@ -464,13 +464,15 @@ fn bills_guidance(allowed: Permissions, folders: &Folders) -> String {
         let missing = match (attach_perm, has_bills) {
             (false, false) => {
                 "allow \"Bills linked to transactions\" under \"What the AI may do\" and choose \
-                 a \"Bill folder\" in Settings › AI"
+                 a folder under \"Link bills where you keep them\" in Settings › AI"
             }
             (false, true) => {
                 "allow \"Bills linked to transactions\" under \"What the AI may do\" in \
                  Settings › AI"
             }
-            (true, false) => "choose a \"Bill folder\" in Settings › AI",
+            (true, false) => {
+                "choose a folder under \"Link bills where you keep them\" in Settings › AI"
+            }
             (true, true) => unreachable!(),
         };
         parts.push(format!(
@@ -483,14 +485,14 @@ fn bills_guidance(allowed: Permissions, folders: &Folders) -> String {
         let missing = match (file_perm, has_inbox) {
             (false, false) => {
                 "allow \"Bills filed from the inbox\" under \"What the AI may do\" and choose \
-                 both folders under \"Inbox and archive for bills\" in Settings › AI"
+                 both folders under \"Have KassenSturz file new bills\" in Settings › AI"
             }
             (false, true) => {
                 "allow \"Bills filed from the inbox\" under \"What the AI may do\" in \
                  Settings › AI"
             }
             (true, false) => {
-                "choose both folders under \"Inbox and archive for bills\" in Settings › AI"
+                "choose both folders under \"Have KassenSturz file new bills\" in Settings › AI"
             }
             (true, true) => unreachable!(),
         };
@@ -1018,7 +1020,8 @@ mod tests {
         assert!(off.contains("Settings › AI"), "{off}");
         assert!(off.contains("Bills linked to transactions"), "{off}");
         assert!(off.contains("Bills filed from the inbox"), "{off}");
-        assert!(off.contains("Inbox and archive for bills"), "{off}");
+        assert!(off.contains("Link bills where you keep them"), "{off}");
+        assert!(off.contains("Have KassenSturz file new bills"), "{off}");
         assert!(!off.contains("over MCP"), "{off}");
         assert!(!off.contains("bill_folder"), "{off}");
         assert!(!off.contains("read_bill"), "{off}");

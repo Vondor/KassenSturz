@@ -68,12 +68,12 @@ Whatever the model says, check numbers that matter against KassenSturz's own scr
 
 You can let the built-in chat inspect bills and receipts (for example from a fictional shop like "Copper Finch Goods" or "Papierladen Nord"), match them to bank transactions, split a payment across categories, and attach or file the documents — without installing a separate OCR tool or filesystem server.
 
-1. **Choose your folders** in **Settings → AI provider and privacy…**:
-   - **Bill folder**: keeps your bills where they are. KassenSturz only stores a link on the transaction and **never moves, changes or deletes** files in your bill folder.
-   - **Inbox for new bills** and **Archive for filed bills**: drop new receipts into the inbox; once you confirm a change set, KassenSturz copies, verifies and moves each bill into `<Archive>/<Account>/<Category>/` and links it (Undo moves it back).
+1. Open **Bill folders** in **Settings → AI provider and privacy…** and set up either or both options.
+   - Under **Link bills where you keep them**, choose your existing bill folder. When you confirm, KassenSturz stores a link on the transaction and leaves the file where it is.
+   - Under **Have KassenSturz file new bills**, choose **Inbox for new bills** and **Archive for filed bills**. Put new receipts into the inbox. When you confirm, KassenSturz moves each bill into `<Archive>/<Account>/<Category>/` and links it to the transaction. **Undo** moves the bill back. Copying a file directly into the archive creates no link.
    - **Flatpak and Snap folder access (`B-267`):** choosing a folder opens the system's folder chooser portal, granting access only to the folders you pick — no broad filesystem permission is needed. KassenSturz remembers and shows the real folder name returned by the portal.
 2. **Switch on the off-by-default permissions** under **What the AI may do**:
-   - **Attach bills** (for your Bill folder) and/or **File bills from the inbox** (for your Inbox + Archive), plus **Split** or **Tags** if you want the AI to propose splits or tags in the same step. Every cell starts off.
+   - Turn on **Bills linked to transactions**, **Bills filed from the inbox**, or both, depending on which folders you set up. Turn on **Split** or **Tags** if you want the AI to propose splits or tags in the same step. Every cell starts off.
 3. **Supported formats & model requirements:**
    - Supported file types: **PDF** (digital text or scanned pages), **PNG**, **JPEG** (`jpg`, `jpeg`), and **TIFF** (`tif`, `tiff`).
    - KassenSturz runs **no OCR** itself. For digital PDFs it hands bounded text to the model; for scanned PDFs and photos (PNG, JPEG, TIFF) it hands bounded page/photo images (up to 2 pages per call for multi-page scans). To read scanned PDFs or photos, pick a **vision-capable model** (multimodal model).
@@ -149,7 +149,7 @@ It reads the book KassenSturz opened last. KassenSturz may stay open, and when y
 
 ### Reading, attaching and filing bills over MCP (`read_bill` parity)
 
-When you choose a **Bill folder** or **Inbox + Archive** in **Settings → AI provider and privacy…** and switch on **Attach bills** or **File bills from the inbox**, `kassensturz-mcp` offers `bill_folder` (with a bounded listing of bills directly inside the folder), `inbox`, and `read_bill` — the same path-jailed bill tools as the built-in chat.
+Set up your folders and permissions in **Settings → AI provider and privacy…** as described above. External AI tools get the same path-jailed bill tools as the built-in chat. Linking bills enables `bill_folder`, which lists a limited number of bills directly inside your chosen folder. Filing bills enables `inbox`. Both options enable `read_bill`.
 
 - **No separate filesystem MCP server is needed:** `read_bill` reads `pdf`, `png`, `jpg`, `jpeg`, `tif` and `tiff` files strictly inside the folder you chose, returning extracted text for digital PDFs and standard MCP image blocks for scanned PDFs and photos.
 - **Flatpak and Snap portal paths (`B-267`):** because KassenSturz opens your bill folder and inbox through the system's folder chooser portal and remembers the real path, `kassensturz-mcp` reads inside those granted folders without broad filesystem permissions.

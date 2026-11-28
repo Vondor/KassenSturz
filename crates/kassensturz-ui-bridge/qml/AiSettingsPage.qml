@@ -1170,14 +1170,26 @@ Kirigami.ScrollablePage {
         // and never moves, changes or deletes files in this folder.
         Kirigami.Heading {
             level: 2
-            text: page.i18nContext.i18nc("@title:group", "Bill folder")
+            text: page.i18nContext.i18nc("@title:group", "Bill folders")
         }
 
         Controls.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: page.i18nContext.i18nc("@info", "Choose a folder where you keep your bills as PDF or picture files (PDF, PNG, JPEG or TIFF). Both the built-in chat and your external AI tools can read bills there, find the payment a bill belongs to and suggest linking it to that transaction, if you allow \"Bills linked to transactions\" above. KassenSturz never moves, changes or deletes files in this folder.")
+            text: page.i18nContext.i18nc("@info", "You can link bills where you keep them, have KassenSturz file new bills, or use both options. Each option works on its own.")
+        }
+
+        Kirigami.Heading {
+            level: 3
+            text: page.i18nContext.i18nc("@title:group", "Link bills where you keep them")
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: page.i18nContext.i18nc("@info", "Choose the folder where you keep your bills (PDF, PNG, JPEG or TIFF). If you allow \"Bills linked to transactions\", the chat or your external AI tools can suggest linking a bill to a transaction. When you confirm, the file stays where it is.")
         }
 
         Controls.Label {
@@ -1229,15 +1241,15 @@ Kirigami.ScrollablePage {
         // Two folders through the system's folder chooser, shown by their
         // real path (B-267).
         Kirigami.Heading {
-            level: 2
-            text: page.i18nContext.i18nc("@title:group", "Inbox and archive for bills")
+            level: 3
+            text: page.i18nContext.i18nc("@title:group", "Have KassenSturz file new bills")
         }
 
         Controls.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: page.i18nContext.i18nc("@info", "Drop bills into the inbox. Both the built-in chat and your external AI tools can read them and propose filing them. When you confirm, KassenSturz moves each one into the archive, sorted by account and category, and Undo puts it back. This needs \"Bills filed from the inbox\" above.")
+            text: page.i18nContext.i18nc("@info", "Put new bills in the inbox. If you allow \"Bills filed from the inbox\", the chat or your external AI tools can suggest a matching transaction. When you confirm, KassenSturz moves the bill to the archive and links it to the transaction. Undo puts the bill back. Copying a file directly into the archive creates no link.")
         }
 
         Repeater {

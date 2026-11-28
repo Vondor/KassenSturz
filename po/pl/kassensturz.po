@@ -20057,24 +20057,42 @@ msgctxt "@label a part of the book"
 msgid "Bills linked to transactions"
 msgstr "Rachunki połączone z transakcjami"
 
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1173
+#, kde-format
 msgctxt "@title:group"
-msgid "Bill folder"
-msgstr "Folder rachunków"
+msgid "Bill folders"
+msgstr "Katalogi rachunków"
 
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1180
+#, kde-format
 msgctxt "@info"
 msgid ""
-"Choose a folder where you keep your bills as PDF or picture files (PDF, PNG, "
-"JPEG or TIFF). Both the built-in chat and your external AI tools can read "
-"bills there, find the payment a bill belongs to and suggest linking it to "
-"that transaction, if you allow \"Bills linked to transactions\" above. "
-"KassenSturz never moves, changes or deletes files in this folder."
-msgstr ""
-"Wybierz folder, w którym przechowujesz rachunki jako pliki PDF lub obrazy "
-"(PDF, PNG, JPEG lub TIFF). Zarówno wbudowany czat, jak i Twoje zewnętrzne "
-"narzędzia AI mogą odczytywać tam rachunki, znaleźć płatność, do której należy "
-"rachunek, i zaproponować połączenie go z tą transakcją, jeśli zezwolisz "
-"powyżej na „Rachunki połączone z transakcjami”. KassenSturz nigdy nie "
-"przenosi, nie zmienia ani nie usuwa plików w tym folderze."
+"You can link bills where you keep them, have KassenSturz file new bills, or "
+"use both options. Each option works on its own."
+msgstr "Możesz łączyć rachunki w miejscu, w którym je przechowujesz, zlecić KassenSturz odkładanie nowych rachunków do archiwum lub korzystać z obu możliwości. Każda z nich działa samodzielnie."
+"Możesz łączyć rachunki w miejscu, w którym je przechowujesz, zlecić "
+"KassenSturz odkładanie nowych rachunków do archiwum lub korzystać z obu "
+"możliwości. Każda z nich działa samodzielnie."
+
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1185
+#, kde-format
+msgctxt "@title:group"
+msgid "Link bills where you keep them"
+msgstr "Połącz rachunki w miejscu ich przechowywania"
+
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1192
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Choose the folder where you keep your bills (PDF, PNG, JPEG or TIFF). If you "
+"allow \"Bills linked to transactions\", the chat or your external AI tools "
+"can suggest linking a bill to a transaction. When you confirm, the file "
+"stays where it is."
+msgstr "Wybierz katalog, w którym przechowujesz rachunki (PDF, PNG, JPEG lub TIFF). Po włączeniu opcji „Rachunki połączone z transakcjami” czat lub zewnętrzne narzędzia AI mogą zaproponować połączenie rachunku z transakcją. Po potwierdzeniu plik pozostanie na swoim miejscu."
+"Wybierz katalog, w którym przechowujesz rachunki (PDF, PNG, JPEG lub TIFF). "
+"Po włączeniu opcji „Rachunki połączone z transakcjami” czat lub zewnętrzne "
+"narzędzia AI mogą zaproponować połączenie rachunku z transakcją. Po "
+"potwierdzeniu plik pozostanie na swoim miejscu."
 
 msgctxt "@info no bill folder is chosen"
 msgid "No folder chosen."
@@ -22862,23 +22880,38 @@ msgctxt "@label a part of the book"
 msgid "Bills filed from the inbox"
 msgstr "Rachunki odłożone ze skrzynki"
 
-#: crates/kassensturz-ui-bridge/qml/AiPermissionGrid.qml:416
+#: crates/kassensturz-ui-bridge/qml/AiPermissionGrid.qml:417
 #, kde-format
 msgctxt "@info"
-msgid "The built-in chat and your external AI tools can now read bills in your inbox and prepare moving them into your archive. Nothing moves until you confirm. Each file is copied and checked first and removed from the inbox only after your book is saved, and Undo moves it back. Choose the two folders under \"Inbox and archive for bills\" below."
-msgstr "Wbudowany czat i Twoje zewnętrzne narzędzia AI mogą teraz odczytywać rachunki w Twojej skrzynce i przygotowywać ich przeniesienie do archiwum. Nic się nie przenosi, dopóki nie potwierdzisz. Każdy plik jest najpierw kopiowany i sprawdzany, a ze skrzynki usuwany dopiero po zapisaniu Twojej księgi, a „Cofnij” przenosi go z powrotem. Wybierz oba foldery poniżej w „Skrzynka i archiwum na rachunki”."
+msgid ""
+"The built-in chat and your external AI tools can now read bills in your "
+"inbox and prepare moving them into your archive. Nothing moves until you "
+"confirm. Each file is copied and checked first and removed from the inbox "
+"only after your book is saved, and Undo moves it back. Choose the inbox and "
+"archive folders below."
+msgstr "Wbudowany czat i zewnętrzne narzędzia AI mogą teraz odczytywać rachunki w skrzynce i przygotować przeniesienie ich do archiwum. Żaden plik nie zostanie przeniesiony bez potwierdzenia. Każdy plik jest najpierw kopiowany i sprawdzany. Dopiero po zapisaniu księgi znika ze skrzynki. Polecenie „Cofnij” przywraca go do skrzynki. Wybierz poniżej katalogi skrzynki i archiwum."
 
-#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:816
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1245
 #, kde-format
 msgctxt "@title:group"
-msgid "Inbox and archive for bills"
-msgstr "Skrzynka i archiwum na rachunki"
+msgid "Have KassenSturz file new bills"
+msgstr "Zleć KassenSturz odkładanie nowych rachunków"
 
-#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1200
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1252
 #, kde-format
 msgctxt "@info"
-msgid "Drop bills into the inbox. Both the built-in chat and your external AI tools can read them and propose filing them. When you confirm, KassenSturz moves each one into the archive, sorted by account and category, and Undo puts it back. This needs \"Bills filed from the inbox\" above."
-msgstr "Wrzucaj rachunki do skrzynki. Zarówno wbudowany czat, jak i Twoje zewnętrzne narzędzia AI mogą je odczytywać i proponować ich odłożenie. Gdy potwierdzisz, KassenSturz przenosi każdy z nich do archiwum, posortowany według konta i kategorii, a „Cofnij” go przywraca. Wymaga to powyższej opcji „Rachunki odłożone ze skrzynki”."
+msgid ""
+"Put new bills in the inbox. If you allow \"Bills filed from the inbox\", the "
+"chat or your external AI tools can suggest a matching transaction. When you "
+"confirm, KassenSturz moves the bill to the archive and links it to the "
+"transaction. Undo puts the bill back. Copying a file directly into the "
+"archive creates no link."
+msgstr "Umieść nowe rachunki w skrzynce. Po włączeniu opcji „Rachunki odłożone ze skrzynki” czat lub zewnętrzne narzędzia AI mogą wskazać pasującą transakcję. Po potwierdzeniu KassenSturz przeniesie rachunek do archiwum i połączy go z transakcją. Polecenie „Cofnij” przeniesie rachunek z powrotem. Skopiowanie pliku bezpośrednio do archiwum nie tworzy połączenia."
+"Umieść nowe rachunki w skrzynce. Po włączeniu opcji „Rachunki odłożone ze "
+"skrzynki” czat lub zewnętrzne narzędzia AI mogą wskazać pasującą transakcję. "
+"Po potwierdzeniu KassenSturz przeniesie rachunek do archiwum i połączy go z "
+"transakcją. Polecenie „Cofnij” przeniesie rachunek z powrotem. Skopiowanie "
+"pliku bezpośrednio do archiwum nie tworzy połączenia."
 
 #: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:830
 #, kde-format

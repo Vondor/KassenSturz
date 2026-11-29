@@ -19,7 +19,7 @@ FormCard.FormCardPage {
     required property BookSession session
 
     // What copies.backups() returned, read again when the page is shown.
-    property var found: ({ items: [], problem: "" })
+    property var found: ({ items: [], problem: "", detail: "" })
     // The backup the user picked, while the dialog asks.
     property var picked: ({})
     // Why the last restore didn't happen, as a code, or "".
@@ -88,6 +88,13 @@ FormCard.FormCardPage {
         visible: page.found.problem !== ""
         textFormat: Text.PlainText
         text: page.folderProblemText(page.found.problem)
+    }
+
+    // Technical line for a bug report, no words to translate (RVS1 B5, #1488).
+    FormCard.FormSectionText {
+        visible: page.found.detail !== ""
+        textFormat: Text.PlainText
+        text: page.found.detail
     }
 
     FormCard.FormHeader {

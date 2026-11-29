@@ -176,17 +176,24 @@ impl qobject::BackupCopies {
 
     fn backups(&self) -> QVariant {
         let Some(book) = session::path() else {
-            return backups_object(&[], None, QtLocale::date_time);
+            return backups_object(&[], None, "", QtLocale::date_time);
         };
         let chosen = backup_copies::chosen(&Settings::user()).map(|chosen| chosen.path);
         let Some(id) = session::with_book(Book::book_id).flatten() else {
-            return backups_object(&[], None, QtLocale::date_time);
+            return backups_object(&[], None, "", QtLocale::date_time);
         };
         let (found, problem) =
             backup_copies::listed(&book, &id, &own_backup_folder(), chosen.as_deref());
+        // The technical line (RVS1 B5, #1488) only when something is off.
+        let detail = if problem.is_some() || found.is_empty() {
+            backup_copies::problem_detail(&book, &id, &own_backup_folder(), chosen.as_deref())
+        } else {
+            String::new()
+        };
         backups_object(
             &found,
             problem.map(backup_copies::problem_code),
+            &detail,
             QtLocale::date_time,
         )
     }
@@ -232,6 +239,7 @@ fn status_object(
 fn backups_object(
     found: &[Listed],
     problem: Option<&str>,
+    detail: &str,
     date_time: impl Fn(Timestamp) -> String,
 ) -> QVariant {
     map([
@@ -247,6 +255,7 @@ fn backups_object(
             })),
         ),
         ("problem", text(problem.unwrap_or_default())),
+        ("detail", text(detail)),
     ])
 }
 
@@ -309,8 +318,9 @@ mod tests {
                 older: true,
             },
         ];
-        let object = backups_object(&found, Some("backup-copy.missing"), shown);
-        assert_eq!(keys(&object), ["items", "problem"]);
+        let object = backups_object(&found, Some("backup-copy.missing"), "tagged 1", shown);
+        assert_eq!(keys(&object), ["detail", "items", "problem"]);
+        assert_eq!(text_of(&object, "detail"), "tagged 1");
         assert_eq!(text_of(&object, "problem"), "backup-copy.missing");
         let items = list_of(&object, "items");
         assert_eq!(items.len(), 2);
@@ -325,7 +335,7 @@ mod tests {
         assert!(!flag_of(&items[0], "older"));
         assert!(flag_of(&items[1], "older"));
 
-        let empty = backups_object(&[], None, shown);
+        let empty = backups_object(&[], None, "", shown);
         assert!(list_of(&empty, "items").is_empty());
         assert_eq!(text_of(&empty, "problem"), "");
     }

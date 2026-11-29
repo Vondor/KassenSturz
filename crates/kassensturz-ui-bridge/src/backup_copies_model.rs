@@ -188,12 +188,8 @@ impl qobject::BackupCopies {
 
     fn backups_json(&self) -> QString {
         let (found, problem, detail) = backups_parts();
-        QString::from(backups_json_of(
-            &found,
-            problem,
-            &detail,
-            QtLocale::date_time,
-        ))
+        let json = backups_json_of(&found, problem, &detail, QtLocale::date_time);
+        QString::from(json.as_str())
     }
 }
 

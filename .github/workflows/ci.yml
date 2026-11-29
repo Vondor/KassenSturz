@@ -142,6 +142,10 @@ jobs:
       # block: the hints show as warnings on the pull request's changed lines
       # and as a table in the job summary, and a failure of these two steps
       # doesn't fail the job. Only entries this pull request changed are read.
+      - name: Translations, no text repeated in its own continuation lines (#1481)
+        run: |
+          python3 tools/check-po-duplicates.py --self-test
+          python3 tools/check-po-duplicates.py
       - name: Translation hints, the script still finds what it should (never blocks, D-778)
         if: github.event_name == 'pull_request'
         continue-on-error: true

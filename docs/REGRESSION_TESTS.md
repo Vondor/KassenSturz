@@ -78,6 +78,7 @@ A test in the second-to-last column is named as it is in the code. `crates/kasse
 | B-334 | A damaged book no longer pointed to its newest backup, because the backup was found by an identity the damaged file could not give (regression of B-291, found by the code audit, #1083) | The page for a damaged book offered no way back | #1083 | `a_damaged_book_still_points_to_its_backup` (`crates/kassensturz-store/tests/damaged_book_points_to_backup.rs`) |
 | B-292 | The Windows package held hundreds of programs nobody needs | More programs that could be misused | #1014 | CI check "Only the allowed programs are in the zip" in `windows-app.yml` |
 | B-297 | Two texts of the money-flow chart stayed English in the German app (a missing translation domain in two QML files) | A text the user can't read | #1033 | CI check `tools/check-translations.sh` (a `KI18nContext` without `translationDomain` fails) in `ci.yml` |
+| #1481 | In German and Polish, three texts of Settings > AI > bill folders showed twice, run together (a leftover one-line translation above the wrapped lines of the same text) | A text the user can't read | #1481 | CI check `tools/check-po-duplicates.py` (run by `ci.yml` and `tools/check-translations.sh`) fails when a translation repeats its own text |
 
 ## What the changed-byte test covers
 

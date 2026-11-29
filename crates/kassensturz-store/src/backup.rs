@@ -342,6 +342,13 @@ fn made_ahead(stamp: &str, now: Timestamp) -> bool {
     stamp > limit.strftime(STAMP_FORMAT).to_string().as_str()
 }
 
+/// `folder` with every separator written the way the system does (on Windows
+/// the folder dialog gives `C:/Backups`), so listing it never depends on how
+/// the path was written down (RVS1 B5, #1488).
+pub(crate) fn listing_dir(folder: &Path) -> PathBuf {
+    folder.components().collect()
+}
+
 /// The stamp and number of `name` if it is the name of a backup of the book
 /// with the tag `tag`; the number is 1 if the name has none.
 pub(crate) fn parse_name<'a>(name: &'a str, tag: &str) -> Option<(&'a str, u32)> {

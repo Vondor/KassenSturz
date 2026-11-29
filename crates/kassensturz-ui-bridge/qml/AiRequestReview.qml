@@ -191,16 +191,28 @@ Item {
                     text: review.i18nContext.i18nc("@info", "This is exactly what is sent. Read it and leave out anything you don't want to send.")
                 }
 
-                Controls.TextArea {
-                    objectName: "reviewBody"
+                // The box keeps its height and scrolls (wheel, keys, drag and
+                // the scroll bar), so a long request can be read to the end
+                // (issue #1483); the text is selectable and focusable, so keys and
+                // screen readers reach it too.
+                Controls.ScrollView {
+                    id: bodyScroll
+
+                    objectName: "reviewBodyScroll"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 14
-                    readOnly: true
-                    wrapMode: TextEdit.WrapAnywhere
-                    textFormat: TextEdit.PlainText
-                    font.family: "monospace"
-                    text: review.request.body ?? ""
-                    Accessible.name: review.i18nContext.i18nc("@label:textbox", "The request that would be sent")
+                    Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+                    clip: true
+
+                    Controls.TextArea {
+                        objectName: "reviewBody"
+                        readOnly: true
+                        wrapMode: TextEdit.WrapAnywhere
+                        textFormat: TextEdit.PlainText
+                        font.family: "monospace"
+                        text: review.request.body ?? ""
+                        Accessible.name: review.i18nContext.i18nc("@label:textbox", "The request that would be sent")
+                    }
                 }
 
                 RowLayout {

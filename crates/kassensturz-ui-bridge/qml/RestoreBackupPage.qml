@@ -27,8 +27,16 @@ FormCard.FormCardPage {
     // The backups that are certainly this book's, and the older ones from
     // before KassenSturz could tell books apart, which may be another book's
     // with the same name (D-806).
-    readonly property var ownItems: found.items.filter(item => !item.older)
-    readonly property var olderItems: found.items.filter(item => item.older)
+    // Whether `found` is what copies.backups() should give. If it isn't, an
+    // expression on it fails and QML would show every notice bound to it
+    // (RVS1 B5, #1506), so everything below goes through these.
+    readonly property bool foundOk: found !== null && found !== undefined && found.items !== null && found.items !== undefined
+    readonly property string foundProblem: foundOk && typeof found.problem === "string" ? found.problem : ""
+    readonly property string foundDetail: foundOk
+        ? (typeof found.detail === "string" ? found.detail : "")
+        : "backups() gave " + typeof found + (found === null ? " null" : "")
+    readonly property var ownItems: foundOk ? found.items.filter(item => !item.older) : []
+    readonly property var olderItems: foundOk ? found.items.filter(item => item.older) : []
 
     readonly property KI18nContext i18nContext: KI18nContext {
         translationDomain: "kassensturz"
@@ -85,16 +93,16 @@ FormCard.FormCardPage {
     }
 
     FormCard.FormSectionText {
-        visible: page.found.problem !== ""
+        visible: page.foundProblem !== ""
         textFormat: Text.PlainText
-        text: page.folderProblemText(page.found.problem)
+        text: page.folderProblemText(page.foundProblem)
     }
 
     // Technical line for a bug report, no words to translate (RVS1 B5, #1488).
     FormCard.FormSectionText {
-        visible: page.found.detail !== ""
+        visible: page.foundDetail !== ""
         textFormat: Text.PlainText
-        text: page.found.detail
+        text: page.foundDetail
     }
 
     FormCard.FormHeader {

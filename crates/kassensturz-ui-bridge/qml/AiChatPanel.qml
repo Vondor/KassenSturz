@@ -377,7 +377,7 @@ ColumnLayout {
                 panel.add({ kind: "chartFailed", dataset: result.chartFailed.dataset });
             }
             if (result.noChange === true) {
-                panel.add({ kind: "noChange" });
+                panel.add({ kind: "noChange", error: result.changeError });
             }
             if (result.notes !== undefined) {
                 for (let i = 0; i < result.notes.length; i++) {

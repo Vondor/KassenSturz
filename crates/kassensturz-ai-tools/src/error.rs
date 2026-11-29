@@ -114,7 +114,7 @@ pub enum ToolError {
         /// character), `hidden-character` (a character that hides text) or
         /// `too-long` for a text; `own-parent` (a category made its own
         /// parent) or `inside-itself` (made a child of one of its own
-        /// subcategories) for `parent_id`.
+        /// subcategories) for `parent_id`, or `no-tag-change` for an empty tag edit.
         reason: &'static str,
     },
     /// An argument of a `propose_changes` call is of the wrong kind, such as

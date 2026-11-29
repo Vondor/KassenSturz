@@ -297,7 +297,21 @@ ColumnLayout {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         font.italic: true
-        text: item.i18nContext.i18nc("@info said by KassenSturz under an AI answer", "No change was prepared. Nothing waits for your review.")
+        text: {
+            const status = item.i18nContext.i18nc("@info said by KassenSturz under an AI answer", "No change was prepared. Nothing waits for your review.");
+            const error = item.message.error;
+            if (item.message.kind !== "noChange" || !error)
+                return status;
+            if (error.reason === "no-tag-change")
+                return status + " " + item.i18nContext.i18nc("@info a refused AI proposal", "The AI requested a tag change without saying which tag to add or remove. Ask it to specify a tag or leave the tag change out.");
+            if (error.code === "ai-tools.field-locked" || error.code === "ai-tools.not-allowed")
+                return status + " " + item.i18nContext.i18nc("@info a refused AI proposal", "Your AI settings do not allow this change. Ask for a change that your settings allow.");
+            if (error.code === "ai-tools.bill-not-found")
+                return status + " " + item.i18nContext.i18nc("@info a refused AI proposal", "The receipt could not be found. Check the selected folder and ask again.");
+            if (error.argument)
+                return status + " " + item.i18nContext.i18nc("@info %1 is a fixed tool field name", "The proposal contains an invalid value for %1. Ask the AI to correct that field.", error.argument);
+            return status + " " + item.i18nContext.i18nc("@info %1 is a fixed error code", "KassenSturz could not validate the proposal (%1). Ask the AI to revise it.", error.code);
+        }
     }
 
     // A fixed note under an answer that claims something that did not

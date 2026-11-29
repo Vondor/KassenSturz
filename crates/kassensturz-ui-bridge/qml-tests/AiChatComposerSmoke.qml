@@ -4,6 +4,7 @@
 // check-panel-desktop: AI chat multiline composer in the desktop style
 
 import QtQuick
+import QtQuick.Controls as Controls
 import QtTest
 import org.kde.kirigami as Kirigami
 import io.github.vondor.kassensturz
@@ -57,6 +58,10 @@ Kirigami.ApplicationWindow {
             switch (window.step++) {
             case 0:
                 window.compactHeight = composer.height;
+                // The keyboard hint belongs to the visible box, not to the
+                // text that grows beyond it (issue #1496).
+                window.check(composer.Controls.ToolTip.text !== "" && editor.Controls.ToolTip.text === "",
+                    "the hint hangs on the visible box, not on the growing text");
                 editor.text = "First paragraph";
                 editor.cursorPosition = editor.length;
                 editor.forceActiveFocus();

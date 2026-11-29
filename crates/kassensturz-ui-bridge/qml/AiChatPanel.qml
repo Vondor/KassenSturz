@@ -789,6 +789,16 @@ ColumnLayout {
             Layout.minimumWidth: 0
             contentWidth: availableWidth
             Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
+            // The hint hangs on the visible box, not on the text, which grows
+            // taller than the box and would carry the balloon up with it
+            // (issue #1496).
+            Controls.ToolTip.text: questionField.keyboardHint
+            Controls.ToolTip.visible: composerHover.hovered
+            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+
+            HoverHandler {
+                id: composerHover
+            }
 
             Controls.TextArea {
                 id: questionField
@@ -804,9 +814,6 @@ ColumnLayout {
                 readonly property string keyboardHint: panel.i18nContext.i18nc("@info keyboard shortcuts for the chat input", "Enter sends your question. Shift+Enter adds a new line.")
                 Accessible.name: panel.i18nContext.i18nc("@label:textbox", "Your question for the AI")
                 Accessible.description: panel.suggested ? suggestedNote.text + " " + keyboardHint : keyboardHint
-                Controls.ToolTip.text: keyboardHint
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
                 Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
                 Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
                 Keys.onPressed: event => {

@@ -16,6 +16,7 @@
 // offered only where the request says so and goes with "Send" (D-936).
 
 import QtQuick
+import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 import io.github.vondor.kassensturz
 
@@ -174,6 +175,33 @@ Kirigami.ApplicationWindow {
                 const errorBanner = window.find(shown, "reviewError");
                 window.check(shown.visible && !shown.customFooterActions[0].enabled, "Send is disabled after a failed redaction");
                 window.check(errorBanner !== null && errorBanner.visible, "the redaction error is shown");
+                shown.customFooterActions[1].trigger();
+                break;
+            }
+            case 12: {
+                // A long request scrolls in its box (issue #1483).
+                const lines = [];
+                for (let i = 0; i < 200; ++i) {
+                    lines.push("line " + i);
+                }
+                review.show(window.summarised(lines.join("\n"), false));
+                break;
+            }
+            case 13: {
+                const scroll = window.find(shown, "reviewBodyScroll");
+                const details = window.find(shown, "reviewDetailsButton");
+                window.check(shown.visible && scroll !== null && details !== null, "the long request is shown");
+                details.toggle();
+                break;
+            }
+            case 14: {
+                const scroll = window.find(shown, "reviewBodyScroll");
+                const flick = scroll.contentItem;
+                window.check(scroll.visible && flick.contentHeight > flick.height, "the long text is taller than its box: " + flick.contentHeight + " vs " + flick.height);
+                window.check(flick.contentY === 0, "it starts at the top");
+                flick.contentY = flick.contentHeight - flick.height;
+                window.check(flick.atYEnd || flick.contentY > 0, "it can be scrolled to the end");
+                window.check(scroll.Controls.ScrollBar.vertical.size < 1, "a scroll bar is there");
                 shown.customFooterActions[1].trigger();
                 break;
             }

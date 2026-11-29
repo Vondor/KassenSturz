@@ -71,6 +71,7 @@ pub const ACTIONS: &[&str] = &[
     "AiChatMessage_openReportPage",
     "AiChatMessage_openStatisticBuilder",
     "AiChatMessage_readConfirm",
+    "AiChatMessage_retryOriginal",
     "AiChatMessage_throwAway",
     "AiChatPanel_aiProviderPrivacy",
     "AiChatPanel_ask",

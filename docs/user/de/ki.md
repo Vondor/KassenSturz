@@ -80,6 +80,8 @@ Auf derselben Seite ist unter **Was die KI darf** zunächst jede Erlaubnis ausge
 
 Wählen Sie dann oben im Fenster **KI fragen** und tippen Sie Ihre Frage. Mit **Umschalt+Eingabetaste** beginnen Sie eine neue Zeile, mit der **Eingabetaste** senden Sie die Frage. Das Eingabefeld wächst beim Tippen oder Einfügen. Wenn der Text zu lang wird, können Sie im Feld scrollen. Eine Frage braucht auf einem Computer mit passender Grafikkarte meist 20 bis 90 Sekunden.
 
+Wenn die KI einen fertigen Vorschlag meldet und KassenSturz **Es wurde kein Vorschlag erstellt** anzeigt, können Sie mit **Ursprüngliche Anfrage wiederholen** dieselbe Anfrage erneut senden. Die üblichen Berechtigungen und Datenschutzprüfungen gelten auch dabei. Einen Vorschlag zur Prüfung erkennen Sie an der Karte mit **Lesen und bestätigen …**.
+
 ## Weg 2: ein Anbieter im Internet
 
 Manche Firmen lassen Modelle für Sie laufen und berechnen jede Nutzung. Von ihnen bekommen Sie eine Adresse und einen Schlüssel. Unter **Einstellungen › KI-Anbieter und Datenschutz…** tippen Sie die Adresse, fügen den Schlüssel ein und drücken **Speichern**.

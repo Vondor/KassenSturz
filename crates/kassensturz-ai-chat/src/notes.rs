@@ -69,16 +69,20 @@ pub struct Turn {
     pub no_change_said: bool,
 }
 
+/// Whether text accompanying a tool call claims a change was prepared.
+pub(crate) fn claims_preparation(text: &str) -> bool {
+    sentences(text).iter().any(|s| preparation_claim(s))
+}
+
+fn preparation_claim(sentence: &str) -> bool {
+    (claims(sentence, PREPARED) || claims_done(sentence)) && !denies(sentence)
+}
+
 /// The notes that belong under `text`, in a fixed order.
 pub(crate) fn notes_for(text: &str, turn: Turn, names: &HashSet<String>) -> Vec<AnswerNote> {
     let sentences = sentences(text);
     let mut notes = Vec::new();
-    if !turn.prepared
-        && !turn.no_change_said
-        && sentences
-            .iter()
-            .any(|s| (claims(s, PREPARED) || claims_done(s)) && !denies(s))
-    {
+    if !turn.prepared && !turn.no_change_said && sentences.iter().any(|s| preparation_claim(s)) {
         notes.push(AnswerNote::NothingPrepared);
     }
     if !turn.opened && sentences.iter().any(|s| claims(s, OPENED) && !denies(s)) {
@@ -97,6 +101,8 @@ pub(crate) fn notes_for(text: &str, turn: Turn, names: &HashSet<String>) -> Vec<
 const PREPARED: &[&str] = &[
     "prepared",
     "vorbereitet",
+    "proposal is ready",
+    "vorschlag ist fertig",
     "ready for your review",
     "waiting for your review",
     "waiting for your confirmation",

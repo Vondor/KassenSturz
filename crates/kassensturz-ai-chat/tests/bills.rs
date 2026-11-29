@@ -235,6 +235,99 @@ impl Hooks for PreviewRecorder {
 }
 
 #[test]
+fn lookup_claim_without_submission_leaves_receipt_unchanged_and_retry_prepares_one_set() {
+    const REQUEST: &str = "Match the receipt.\nPrepare filing it for review.";
+    const CLAIM: &str = "The proposal is ready.";
+    for final_reply in [CLAIM, "I checked the categories."] {
+        let sandbox = Sandbox::new("lookup-claim");
+        let receipt = "receipt-nord.png";
+        sandbox.write(&format!("Inbox/{receipt}"), SYNTHETIC_PNG);
+        let (book, _, payment, _) = bill_book();
+        let args = json!({
+            "file_bills": [{
+                "transaction_id": payment.to_string(),
+                "file": receipt,
+                "bill_total": "19.90",
+                "bill_currency": "EUR"
+            }]
+        })
+        .to_string();
+        let call_and_claim = json!({"choices": [{"finish_reason": "tool_calls",
+        "message": {"role": "assistant", "content": CLAIM, "tool_calls": [{
+            "id": "categories", "type": "function",
+            "function": {"name": "list_categories", "arguments": "{}"}
+        }]}}]})
+        .to_string();
+        let (provider, seen) = Script::provider(
+            settings(true, None, KeyUse::None),
+            vec![
+                Box::new(move |_, _| Ok(call_and_claim.clone())),
+                says(final_reply),
+                calls(&[("submit", PROPOSE_CHANGES.name, &args)]),
+                says(CLAIM),
+            ],
+        );
+        let mut chat = ChatSession::new(BuildInfo::new("0.261125.0", "abc1234"))
+            .with_permissions(Permissions::all())
+            .with_folders(sandbox.folders());
+        let mut review = PreviewRecorder::default();
+
+        let first = chat
+            .ask(&book, &provider, None, REQUEST, TODAY, &mut review)
+            .unwrap();
+        assert_eq!(
+            first.notes,
+            [kassensturz_ai_chat::AnswerNote::NothingPrepared]
+        );
+        assert!(first.changes.is_empty());
+        assert!(!first.no_change);
+        assert_eq!(
+            seen.seen().len(),
+            2,
+            "a retry must be requested by the user"
+        );
+        let unchanged = || {
+            assert!(book.transaction(payment).unwrap().attachments().is_empty());
+            assert_eq!(
+                fs::read(sandbox.root.join("Inbox").join(receipt)).unwrap(),
+                SYNTHETIC_PNG
+            );
+            assert_eq!(fs::read_dir(sandbox.root.join("Bills")).unwrap().count(), 0);
+            assert_eq!(
+                fs::read_dir(sandbox.root.join("Archive")).unwrap().count(),
+                0
+            );
+        };
+        unchanged();
+
+        let retry = chat
+            .ask(&book, &provider, None, REQUEST, TODAY, &mut review)
+            .unwrap();
+        assert_eq!(retry.changes.len(), 1);
+        assert_eq!(retry.changes[0].changes().len(), 1);
+        assert!(
+            !retry
+                .notes
+                .contains(&kassensturz_ai_chat::AnswerNote::NothingPrepared)
+        );
+        let requests = seen.seen();
+        let sent_question = |index: usize| {
+            &requests[index]
+                .messages
+                .iter()
+                .rev()
+                .find(|message| message.role == Role::User)
+                .unwrap()
+                .content
+        };
+        assert_eq!(sent_question(0), sent_question(2));
+        assert_eq!(sent_question(2), REQUEST);
+        assert_eq!(review.wire_bodies.lock().unwrap().len(), 4);
+        unchanged();
+    }
+}
+
+#[test]
 fn built_in_chat_reads_pdf_and_image_bills_and_proposes_attach_and_file() {
     let sandbox = Sandbox::new("e2e");
     sandbox.write(

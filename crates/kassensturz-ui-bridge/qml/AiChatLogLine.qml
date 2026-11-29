@@ -68,12 +68,35 @@ ColumnLayout {
     visible: ai.enabled
     spacing: 0
 
-    Controls.ItemDelegate {
+    Controls.Label {
+        objectName: "chatLogSummary"
         Layout.fillWidth: true
-        text: Plain.plain(line.summary())
-        icon.name: line.details === "" ? "" : (more.visible ? "arrow-down" : "arrow-right")
-        enabled: line.details !== ""
-        Accessible.name: text
+        visible: line.details === ""
+        padding: Kirigami.Units.smallSpacing
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        text: line.summary()
+    }
+
+    Controls.ItemDelegate {
+        objectName: "chatLogExpandableRow"
+        Layout.fillWidth: true
+        visible: line.details !== ""
+        Accessible.name: line.summary()
+        contentItem: RowLayout {
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: more.visible ? "arrow-down" : "arrow-right"
+            }
+            Controls.Label {
+                objectName: "chatLogExpandableSummary"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: line.summary()
+            }
+        }
         onClicked: {
             ActionLog.taken("AiChatLogLine_visible")
             more.visible = !more.visible
@@ -83,6 +106,7 @@ ColumnLayout {
     Controls.TextArea {
         id: more
 
+        objectName: "chatLogDetails"
         Layout.fillWidth: true
         Layout.preferredHeight: Kirigami.Units.gridUnit * 10
         visible: false

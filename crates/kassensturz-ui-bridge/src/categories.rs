@@ -223,6 +223,12 @@ pub fn rename_category(book: &mut Book, id: &str, name: &str) -> Result<(), Cate
     Ok(book.rename_account(category.id, name.trim())?)
 }
 
+/// Removes an unused category through the book's undoable operation.
+pub fn remove_category(book: &mut Book, id: &str) -> Result<(), CategoryError> {
+    let category = find(book, id)?;
+    Ok(book.remove_category(category.id)?)
+}
+
 /// Moves a category, with everything inside it and its transactions, inside
 /// `parent`, or to the top level if `parent` is empty.
 pub fn move_category(book: &mut Book, id: &str, parent: &str) -> Result<(), CategoryError> {
@@ -409,6 +415,28 @@ mod tests {
     }
 
     #[test]
+    fn removes_only_unused_categories_and_undo_restores_the_same_id() {
+        let mut book = book();
+        let parent = add(&mut book, "Workshop", false, "");
+        let child = add(&mut book, "Materials", false, &parent);
+        let error = remove_category(&mut book, &parent).expect_err("contains Materials");
+        assert!(matches!(
+            error,
+            CategoryError::Store(StoreError::CategoryInUse {
+                used_by: "subcategories",
+                ..
+            })
+        ));
+        remove_category(&mut book, &child).expect("remove Materials");
+        assert!(matches!(
+            find(&book, &child),
+            Err(CategoryError::NoSuchEntry)
+        ));
+        book.undo().expect("undo").expect("a deletion");
+        assert_eq!(find(&book, &child).expect("restored").name, "Materials");
+    }
+
+    #[test]
     fn moves_a_category_with_what_is_inside_it() {
         let mut book = book();
         let [food, groceries, _, rent, salary] = household(&mut book);
@@ -523,6 +551,8 @@ mod tests {
             let error = rename_category(&mut book, id, "Anything").expect_err("not a category");
             assert_eq!(code(&book, &error), "input.no-such-entry");
             assert!(move_category(&mut book, id, "").is_err());
+            let error = remove_category(&mut book, id).expect_err("not a category");
+            assert_eq!(code(&book, &error), "input.no-such-entry");
         }
         let food = add(&mut book, "Food", false, "");
         let error = move_category(&mut book, &food, &account).expect_err("not a category");

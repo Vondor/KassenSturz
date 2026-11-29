@@ -29037,3 +29037,27 @@ msgstr "Die Kategorie dieses Teilbetrags"
 msgctxt "@label:textbox"
 msgid "What this part was for"
 msgstr "Wofür dieser Teilbetrag war"
+
+#: crates/kassensturz-ui-bridge/qml/CategoryPage.qml:65
+#, kde-format
+msgctxt "@action:button"
+msgid "Delete category…"
+msgstr "Kategorie löschen …"
+
+#: crates/kassensturz-ui-bridge/qml/CategoryPage.qml:75
+#, kde-format
+msgctxt "@title:window %1 is a category name"
+msgid "Delete %1?"
+msgstr "%1 löschen?"
+
+#: crates/kassensturz-ui-bridge/qml/CategoryPage.qml:76
+#, kde-format
+msgctxt "@info"
+msgid "You can delete this category if nothing uses it. You can undo this."
+msgstr "Sie können diese Kategorie löschen, wenn sie nirgends verwendet wird. Sie können das Löschen rückgängig machen."
+
+#: crates/kassensturz-ui-bridge/qml/CategoryPage.qml:81
+#, kde-format
+msgctxt "@action:button"
+msgid "Delete category"
+msgstr "Kategorie löschen"

@@ -254,6 +254,8 @@ pub const ACTIONS: &[&str] = &[
     "CategoryGroupsPage_newGroup",
     "CategoryGroupsPage_newGroup_2",
     "CategoryGroupsPage_removeGroup",
+    "CategoryPage_delete",
+    "CategoryPage_openDelete",
     "CategoryPage_save",
     "CategoryPage_save_2",
     "CategoryPage_setBudget",

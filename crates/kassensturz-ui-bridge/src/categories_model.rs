@@ -75,6 +75,11 @@ pub mod qobject {
         #[cxx_name = "renameCategory"]
         fn rename_category(self: Pin<&mut CategoryTree>, id: &QString, name: &QString) -> QVariant;
 
+        /// Removes an unused category or returns what still uses it.
+        #[qinvokable]
+        #[cxx_name = "removeCategory"]
+        fn remove_category(self: Pin<&mut CategoryTree>, id: &QString) -> QVariant;
+
         /// Moves a category inside `parent` (an ID, empty for the top
         /// level). Returns an empty map, or the error.
         #[qinvokable]
@@ -166,6 +171,11 @@ impl qobject::CategoryTree {
         self.finish(result)
     }
 
+    fn remove_category(self: Pin<&mut Self>, id: &QString) -> QVariant {
+        let id = id.to_string();
+        self.finish(change(|book| categories::remove_category(book, &id)))
+    }
+
     /// Shows the new state after a change, or returns why it failed.
     fn finish(mut self: Pin<&mut Self>, result: Result<(), ErrorText>) -> QVariant {
         match result {
@@ -247,6 +257,26 @@ mod tests {
             .and_then(|value| value.value::<QString>())
             .map(|value| value.to_string())
             .unwrap_or_else(|| panic!("the row has no text `{key}`"))
+    }
+
+    #[test]
+    fn delete_refusal_gives_the_form_the_category_and_what_uses_it() {
+        let mut book = started();
+        let food = categories::view(&book)
+            .expect("view")
+            .rows
+            .into_iter()
+            .find(|row| row.name == "Food")
+            .expect("Food");
+        let failure = categories::remove_category(&mut book, &food.id).expect_err("has children");
+        let error = error_object(&categories::error_text(
+            &book,
+            &failure,
+            &crate::register::tests::TestLocale,
+        ));
+        assert_eq!(field(&error, "code"), "store.category-in-use");
+        assert_eq!(field(&error, "category"), "Food");
+        assert_eq!(field(&error, "used_by"), "subcategories");
     }
 
     /// The Categories screen opens a category with the rows it is given, so

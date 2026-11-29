@@ -45,6 +45,23 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    function findText(item, wanted) {
+        if (item === null || item === undefined) {
+            return null;
+        }
+        if (item.text === wanted) {
+            return item;
+        }
+        const children = item.children ?? [];
+        for (let i = 0; i < children.length; ++i) {
+            const found = findText(children[i], wanted);
+            if (found !== null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     AiSwitch {
         id: aiSwitch
     }
@@ -115,6 +132,13 @@ Kirigami.ApplicationWindow {
                 window.check(
                     texts.indexOf("45,25 is one of these: the category Groceries, with everything inside it, from 2026-11-01 to 2026-11-30; the other party Redwood Market from 2026-11-01 to 2026-11-30") >= 0,
                     "ambiguous two-label line is shown; got:\n" + joined
+                );
+
+                // The heading must wrap, not clip, in a narrow sidebar (#1500).
+                const heading = window.findText(panel, "What the figures in this answer are in your book");
+                window.check(
+                    heading !== null && heading.wrapMode !== Text.NoWrap,
+                    "figure-label heading wraps in a narrow chat sidebar"
                 );
 
                 // Now reset and emit an answer with no labelled figures: heading must stay hidden.

@@ -59,24 +59,47 @@ ColumnLayout {
     visible: ai.enabled
     spacing: Kirigami.Units.smallSpacing
 
+    component MessageBody: Controls.TextArea {
+        padding: 0
+        background: null
+        readOnly: true
+        selectByMouse: true
+        selectByKeyboard: true
+        activeFocusOnTab: true
+        wrapMode: TextEdit.Wrap
+        textFormat: TextEdit.PlainText
+    }
+
     // The user's question.
     Rectangle {
         Layout.alignment: Qt.AlignRight
         Layout.maximumWidth: item.width - Kirigami.Units.gridUnit * 2
         visible: item.message.kind === "question"
-        implicitWidth: questionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: questionLabel.implicitHeight + Kirigami.Units.largeSpacing
+        implicitWidth: questionWidth.implicitWidth + Kirigami.Units.largeSpacing * 2
+        implicitHeight: questionBody.implicitHeight + Kirigami.Units.largeSpacing
         radius: Look.radius(Kirigami.Units.cornerRadius)
         color: Kirigami.Theme.highlightColor
 
-        Controls.Label {
-            id: questionLabel
+        // Measure the unwrapped text so the bubble's width does not depend
+        // on a TextArea that is already wrapping to the bubble's width.
+        Text {
+            id: questionWidth
 
+            visible: false
+            font: questionBody.font
+            text: questionBody.text
+            textFormat: Text.PlainText
+        }
+
+        MessageBody {
+            id: questionBody
+
+            objectName: "chatQuestionBody"
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
-            wrapMode: Text.Wrap
             color: Kirigami.Theme.highlightedTextColor
-            textFormat: Text.PlainText
+            selectionColor: Kirigami.Theme.highlightedTextColor
+            selectedTextColor: Kirigami.Theme.highlightColor
             text: item.message.kind === "question" ? item.message.text : ""
         }
     }
@@ -95,10 +118,9 @@ ColumnLayout {
                 text: item.i18nContext.i18nc("@label the answer was written by an AI, not by KassenSturz", "Answer from the AI")
             }
 
-            Controls.Label {
+            MessageBody {
+                objectName: "chatAnswerBody"
                 Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                textFormat: Text.PlainText
                 text: item.message.kind === "answer" ? item.message.text : ""
                 visible: item.message.kind === "answer" && item.message.text.trim() !== ""
             }

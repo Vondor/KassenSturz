@@ -20,6 +20,8 @@ In KassenSturz, the AI is **off** until you switch it on. While it is off, nothi
 - It gives no tax, legal or investment advice you should rely on.
 - It never sees your banking PIN or your bank login.
 
+In the **Conversation** tab you can select and copy text from sent questions and replies. Paste it into the question field to edit it for a follow-up.
+
 ## Which way is right for you?
 
 | You would like | Take | What leaves your computer |

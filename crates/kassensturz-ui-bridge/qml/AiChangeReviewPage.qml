@@ -2246,26 +2246,28 @@ Kirigami.ScrollablePage {
 
                 Layout.fillWidth: true
 
-                contentItem: RowLayout {
-                    ColumnLayout {
+                // The text wraps and the button sits below it, so a bill
+                // left out for a differing total shows both amounts even
+                // in a narrow pane next to the chat (#1505).
+                contentItem: ColumnLayout {
+                    Controls.Label {
                         Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        opacity: 0.8
+                        textFormat: Text.PlainText
+                        text: page.kindName(modelData.kind)
+                    }
 
-                        Controls.Label {
-                            Layout.fillWidth: true
-                            opacity: 0.8
-                            textFormat: Text.PlainText
-                            text: page.kindName(modelData.kind)
-                        }
-
-                        Controls.Label {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: page.shortText(modelData)
-                        }
+                    Controls.Label {
+                        objectName: "leftOutText"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: page.shortText(modelData)
                     }
 
                     Controls.Button {
+                        Layout.alignment: Qt.AlignRight
                         icon.name: "edit-undo"
                         text: page.i18nContext.i18nc("@action:button bring a prepared change the user left out back into the set", "Put it back")
                         onClicked: {

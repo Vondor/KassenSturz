@@ -158,6 +158,27 @@ QtObject {
         if (setId === "correction") {
             return correctionChanges();
         }
+        // A bill whose total differs from the bank's, so it starts left
+        // out (D-751); LeftOutBillSmoke reads it in a narrow pane (#1505).
+        if (setId === "leftOutBill") {
+            return [{
+                kind: "fileBill",
+                slot: "file_bills/0",
+                edited: false,
+                leftOut: true,
+                fields: [],
+                form: "",
+                date: "12.11.2026",
+                payee: "Copper Finch Goods",
+                account: "Everyday Checking",
+                file: "mismatch-010.pdf",
+                title: "",
+                goesTo: "",
+                booked: "-42,50 €",
+                billTotal: "49,90 €",
+                check: "differs"
+            }];
+        }
         return [{
             kind: "newView",
             slot: "new_views/0",

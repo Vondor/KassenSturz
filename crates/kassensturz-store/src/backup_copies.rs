@@ -53,17 +53,18 @@ pub struct BackupFile {
 /// [`ErrorKind::NotFound`] if it isn't there.
 pub fn backups_of(id: &BookId, folder: &Path) -> Result<Vec<BackupFile>, StoreError> {
     let tag = id.tag();
-    let mut found: Vec<(Timestamp, u32, PathBuf)> = fs::read_dir(folder)?
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            let (stamp, number) = parse_name(&name, &tag)?;
-            let made = stamp_time(stamp)?;
-            // A folder or a link with a backup's name isn't one.
-            let is_file = entry.file_type().ok()?.is_file();
-            is_file.then(|| (made, number, entry.path()))
-        })
-        .collect();
+    let mut found: Vec<(Timestamp, u32, PathBuf)> =
+        fs::read_dir(crate::backup::listing_dir(folder))?
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let (stamp, number) = parse_name(&name, &tag)?;
+                let made = stamp_time(stamp)?;
+                // A folder or a link with a backup's name isn't one.
+                let is_file = entry.file_type().ok()?.is_file();
+                is_file.then(|| (made, number, entry.path()))
+            })
+            .collect();
     found.sort_by_key(|entry| std::cmp::Reverse((entry.0, entry.1)));
     Ok(found
         .into_iter()
@@ -84,16 +85,17 @@ pub fn backups_of(id: &BookId, folder: &Path) -> Result<Vec<BackupFile>, StoreEr
 /// [`ErrorKind::NotFound`] if it isn't there.
 pub fn older_backups_of(book: &Path, folder: &Path) -> Result<Vec<BackupFile>, StoreError> {
     let stem = stem_of(book)?;
-    let mut found: Vec<(Timestamp, u32, PathBuf)> = fs::read_dir(folder)?
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            let (stamp, number) = parse_older_name(&name, stem)?;
-            let made = stamp_time(stamp)?;
-            let is_file = entry.file_type().ok()?.is_file();
-            is_file.then(|| (made, number, entry.path()))
-        })
-        .collect();
+    let mut found: Vec<(Timestamp, u32, PathBuf)> =
+        fs::read_dir(crate::backup::listing_dir(folder))?
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let (stamp, number) = parse_older_name(&name, stem)?;
+                let made = stamp_time(stamp)?;
+                let is_file = entry.file_type().ok()?.is_file();
+                is_file.then(|| (made, number, entry.path()))
+            })
+            .collect();
     found.sort_by_key(|entry| std::cmp::Reverse((entry.0, entry.1)));
     Ok(found
         .into_iter()
@@ -630,6 +632,21 @@ mod tests {
             .collect();
         names.sort();
         names
+    }
+
+    /// RVS1 B5, #1488: the folder the Qt dialog gives on Windows has forward
+    /// slashes (`C:/RVS1/Backups`); its copies are listed all the same.
+    #[test]
+    fn a_folder_written_with_forward_slashes_is_listed() {
+        let folder = TempFolder::new();
+        let (book, path) = book_with(&folder, "Checking");
+        let backups = computer(&folder).backup_folder;
+        let made = book.back_up_now(&path, &backups).expect("backed up");
+        let id = book.book_id().expect("an identity");
+        let slashed = PathBuf::from(backups.to_string_lossy().replace('\\', "/"));
+        let found = backups_of(&id, &slashed).expect("listed");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path.file_name(), made.file_name());
     }
 
     /// B-285: the page for a book made by a newer KassenSturz offers the

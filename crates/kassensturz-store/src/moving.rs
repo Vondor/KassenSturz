@@ -809,17 +809,18 @@ fn listed_move_backups(
     folder: &Path,
     parse: impl Fn(&str) -> Option<(&str, u32)>,
 ) -> Result<Vec<crate::BackupFile>, StoreError> {
-    let mut found: Vec<(Timestamp, u32, PathBuf)> = fs::read_dir(folder)?
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            let (stamp, number) = parse(&name)?;
-            let made = crate::backup::stamp_time(stamp)?;
-            // A folder or a link with a backup's name isn't one.
-            let is_file = entry.file_type().ok()?.is_file();
-            is_file.then(|| (made, number, entry.path()))
-        })
-        .collect();
+    let mut found: Vec<(Timestamp, u32, PathBuf)> =
+        fs::read_dir(crate::backup::listing_dir(folder))?
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let (stamp, number) = parse(&name)?;
+                let made = crate::backup::stamp_time(stamp)?;
+                // A folder or a link with a backup's name isn't one.
+                let is_file = entry.file_type().ok()?.is_file();
+                is_file.then(|| (made, number, entry.path()))
+            })
+            .collect();
     found.sort_by_key(|entry| std::cmp::Reverse((entry.0, entry.1)));
     Ok(found
         .into_iter()

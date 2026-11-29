@@ -14,13 +14,17 @@ use serde_json::{Map, Value};
 
 /// The tags models use around their thinking, as (opening, closing)
 /// pairs: `<think>` (Qwen and others), `<thinking>`, `<reasoning>`, the
-/// channel marks of Gemma models and Mistral's `[THINK]` (M6, #856).
-const THINKING_TAGS: [(&str, &str); 5] = [
+/// channel marks of Gemma models, the older Gemma `<unused94>` and
+/// `<unused95>` marks, the analysis channel of the harmony format and
+/// Mistral's `[THINK]` (M6, #856, #1493).
+const THINKING_TAGS: [(&str, &str); 7] = [
     ("<think>", "</think>"),
     ("<thinking>", "</thinking>"),
     ("<reasoning>", "</reasoning>"),
     ("<|channel>thought", "<channel|>"),
     ("[THINK]", "[/THINK]"),
+    ("<unused94>", "<unused95>"),
+    ("<|channel|>analysis<|message|>", "<|end|>"),
 ];
 
 /// The text without the model's thinking: every block in one of the
@@ -235,6 +239,15 @@ mod tests {
         assert_eq!(without_thinking("[THINK]hmm[/THINK]Done."), "Done.");
         assert_eq!(without_thinking("<reasoning>hmm 1,234.00"), "");
         assert_eq!(without_thinking("hmm</reasoning>Done."), "Done.");
+        // More marks local servers leave in the text (#1493).
+        assert_eq!(
+            without_thinking("<unused94>thought\nWait, 5.00?<unused95>It is 12.00."),
+            "It is 12.00."
+        );
+        assert_eq!(
+            without_thinking("<|channel|>analysis<|message|>Wait, 5.00?<|end|>It is 12.00."),
+            "It is 12.00."
+        );
     }
 
     #[test]

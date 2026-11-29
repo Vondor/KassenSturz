@@ -49,6 +49,17 @@ fn tool_result(messages: &[kassensturz_ai::Message], id: &str) -> Value {
     serde_json::from_str(&message.content).unwrap()
 }
 
+fn proposal_schema(body: &str) -> Value {
+    let mut wire: Value = serde_json::from_str(body).unwrap();
+    wire["tools"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|tool| tool["function"]["name"] == PROPOSE_CHANGES.name)
+        .unwrap()["function"]["parameters"]
+        .take()
+}
+
 #[test]
 fn dry_run_checks_the_whole_receipt_proposal_and_submission_creates_one_review() {
     let (sandbox, book, payment, valid, mut chat) = receipt();
@@ -82,13 +93,7 @@ fn dry_run_checks_the_whole_receipt_proposal_and_submission_creates_one_review()
     let answer = chat
         .ask(&book, &provider, None, REQUEST, TODAY, &mut recorder)
         .unwrap();
-    let wire: Value = serde_json::from_str(&recorder.wire_bodies.lock().unwrap()[0]).unwrap();
-    let schema = &wire["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|tool| tool["function"]["name"] == PROPOSE_CHANGES.name)
-        .unwrap()["function"]["parameters"];
+    let schema = proposal_schema(&recorder.wire_bodies.lock().unwrap()[0]);
     assert_eq!(schema["properties"]["check_only"]["type"], "boolean");
     let result = tool_result(&seen.seen()[3].messages, "check");
     assert_eq!(result, json!({"check_only": true, "status": "validated"}));
@@ -106,7 +111,7 @@ fn dry_run_checks_the_whole_receipt_proposal_and_submission_creates_one_review()
 }
 
 #[test]
-fn check_only_keeps_receipt_matching_private_and_honours_fields_locked_since_submission() {
+fn check_only_keeps_receipt_matching_private_and_honours_a_new_category_lock() {
     let (sandbox, book, payment, valid, chat) = receipt();
     let mut check = valid;
     check["check_only"] = json!(true);
@@ -131,12 +136,18 @@ fn check_only_keeps_receipt_matching_private_and_honours_fields_locked_since_sub
         tool_result(&requests[2].messages, "differs")
     );
     let mut locked = chat.with_permissions(Permissions::all().with_lock(Field::Category, true));
+    let mut recorder = PreviewRecorder::default();
     let answer = locked
-        .ask(&book, &provider, None, REQUEST, TODAY, &mut NoHooks)
+        .ask(&book, &provider, None, REQUEST, TODAY, &mut recorder)
         .unwrap();
+    let schema = proposal_schema(&recorder.wire_bodies.lock().unwrap()[0]);
+    assert!(schema["properties"].get("split_transactions").is_none());
+    assert_eq!(schema["properties"]["file_bills"]["type"], "array");
+    assert_eq!(schema["properties"]["check_only"]["type"], "boolean");
+    // A removed proposal list is refused by the normal Category-lock check.
     assert_eq!(
         tool_result(&seen.seen()[4].messages, "locked"),
-        json!({"error": "ai-tools.field-locked"})
+        json!({"error": "ai-tools.not-allowed"})
     );
     assert!(answer.no_change);
     assert!(answer.changes.is_empty());

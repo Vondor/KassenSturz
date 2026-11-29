@@ -2185,7 +2185,7 @@ mod tests {
             specs[FUNCTIONS.len() + bill_tools + 3].name,
             SUGGEST_NOTE.name
         );
-        for (spec, function) in specs.iter().zip(FUNCTIONS.iter().chain([
+        for (spec, function) in specs.into_iter().zip(FUNCTIONS.iter().chain([
             &BILL_FOLDER,
             &INBOX,
             &READ_BILL,
@@ -2195,8 +2195,18 @@ mod tests {
             &SUGGEST_NOTE,
         ])) {
             assert_eq!(spec.name, function.name);
+            let mut parameters = spec.parameters;
+            if function.name == PROPOSE_CHANGES.name {
+                // Chat adds one optional boolean to the shared proposal schema.
+                let check_only = parameters["properties"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove(CHECK_ONLY)
+                    .unwrap();
+                assert_eq!(check_only["type"], "boolean");
+            }
             assert_eq!(
-                spec.parameters,
+                parameters,
                 serde_json::from_str::<Value>(function.parameters).unwrap(),
                 "{}'s parameters are JSON",
                 function.name

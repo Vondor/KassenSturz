@@ -25812,6 +25812,12 @@ msgstr "Sie haben am %1 zugestimmt, aber KassenSturz kann diese Zustimmung nicht
 
 #: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1
 #, kde-format
+msgctxt "@info %1 is a date"
+msgid "You agreed on %1, but KassenSturz can't read your password storage right now, so it can't confirm that agreement. Make sure the password storage (for example KWallet) is running and unlocked, then restart KassenSturz. Nothing is sent to this provider until the agreement can be confirmed or you agree again."
+msgstr "Sie haben am %1 zugestimmt, aber KassenSturz kann Ihren Passwortspeicher gerade nicht lesen und deshalb diese Zustimmung nicht bestätigen. Prüfen Sie, ob der Passwortspeicher (zum Beispiel KWallet) läuft und entsperrt ist, und starten Sie KassenSturz dann neu. Diesem Anbieter wird nichts gesendet, bis die Zustimmung bestätigt werden kann oder Sie erneut zustimmen."
+
+#: crates/kassensturz-ui-bridge/qml/AiSettingsPage.qml:1
+#, kde-format
 msgctxt "@info"
 msgid "This agreement holds only until KassenSturz closes: it couldn't be kept where KassenSturz saves PINs and keys. To keep it, choose a place under Settings → Advanced → Password storage, check that it is unlocked, and agree again."
 msgstr "Diese Zustimmung gilt nur, bis KassenSturz geschlossen wird: Sie konnte nicht dort aufbewahrt werden, wo KassenSturz PINs und Schlüssel speichert. Damit sie bleibt, wählen Sie unter Einstellungen → Erweitert → Passwortspeicher einen Ort, prüfen Sie, dass er entsperrt ist, und stimmen Sie erneut zu."

@@ -224,6 +224,25 @@ impl ProviderKeys {
         ConsentRecord::from_seal_text(secret.expose())
     }
 
+    /// Whether the keychain that keeps consent seals can't be read for
+    /// `address` now (locked, not running, or refusing), so a consent in the
+    /// settings file can't be confirmed for that reason and not because it
+    /// was never given (#1490). False when a seal is held in memory, when
+    /// nowhere is set to save secrets, and when the keychain answers, with
+    /// or without an entry.
+    pub fn consent_seal_unreadable(&self, address: &ProviderAddress) -> bool {
+        if self.sealed.contains_key(&address.origin()) {
+            return false;
+        }
+        let Some(store) = self.consent_store() else {
+            return false;
+        };
+        let Ok(key) = Self::consent_key(address) else {
+            return false;
+        };
+        store.read(&key).is_err()
+    }
+
     /// Whether the seal of `consent` is saved where consent seals are kept, so
     /// the consent still counts after KassenSturz restarts (B-324, B-470).
     /// False with nowhere to save secrets, when the keychain refused it
@@ -575,5 +594,23 @@ mod tests {
         let next_start = ProviderKeys::with_consent_store(None, None);
         assert_eq!(next_start.sealed_consent(&cloud), None);
         assert!(!next_start.consent_seal_saved(&consent));
+    }
+
+    #[test]
+    fn an_unreadable_consent_keychain_is_told_apart_from_a_missing_seal() {
+        let home = address("https://192.168.1.20:11434/v1");
+        let store = Arc::new(MemoryKeychain::new());
+        let keys = || ProviderKeys::with_consent_store(None, Some(Box::new(Shared(store.clone()))));
+        // Nothing saved: the keychain answers, so it is not unreadable.
+        assert!(!keys().consent_seal_unreadable(&home));
+        store.fail_with(Some(KeychainError::Unavailable));
+        assert!(keys().consent_seal_unreadable(&home));
+        // A seal held in memory counts, whatever the keychain does.
+        let mut held = keys();
+        let record = ConsentRecord::give(&home, jiff::civil::date(2026, 11, 29));
+        let _ = held.seal_consent(&record);
+        assert!(!held.consent_seal_unreadable(&home));
+        // Nowhere to save secrets: nothing to read.
+        assert!(!ProviderKeys::new(None).consent_seal_unreadable(&home));
     }
 }

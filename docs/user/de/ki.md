@@ -20,6 +20,8 @@ In KassenSturz ist die KI **aus**, bis Sie sie einschalten. Solange sie aus ist,
 - Sie gibt keine Steuer-, Rechts- oder Anlageberatung, auf die Sie sich verlassen sollten.
 - Sie sieht nie Ihre Banking-PIN oder Ihren Bankzugang.
 
+Im Reiter **Gespräch** können Sie Text aus gesendeten Fragen und Antworten markieren und kopieren. Fügen Sie ihn in das Eingabefeld ein, um ihn für eine weitere Frage zu bearbeiten.
+
 ## Welcher Weg passt zu Ihnen?
 
 | Sie möchten | Nehmen Sie | Was Ihren Computer verlässt |

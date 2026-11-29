@@ -140,6 +140,10 @@ pub struct Form {
     /// until KassenSturz closed last time, or not given in KassenSturz
     /// (B-252). The screen says why it asks again (B-324).
     pub consent_unconfirmed: Option<Date>,
+    /// Whether the consent in the file can't be confirmed because the
+    /// keychain that keeps its seal can't be read now (#1490), as opposed to
+    /// a seal that is missing or doesn't match.
+    pub consent_keychain_unreadable: bool,
     /// What the last test found out about the saved model, if it was made
     /// for this address and model.
     pub capability: Option<Capability>,
@@ -439,6 +443,7 @@ impl Store {
             kassensturz_ai::allowed(&self.text(kassensturz_ai::ALLOW_UNENCRYPTED_KEY));
         let parsed = ProviderAddress::parse_with(&address, allow_unencrypted);
         let config = self.config.read();
+        let mut consent_keychain_unreadable = false;
         let (consent, consent_until_close, consent_unconfirmed) = match &parsed {
             Ok(parsed) if parsed.place() == Place::AnotherComputer => {
                 match self.consent_for(&config, parsed) {
@@ -447,14 +452,15 @@ impl Store {
                         !self.with_seals(|keys| keys.consent_seal_saved(&consent)),
                         None,
                     ),
-                    _ => (
-                        Consent::Missing,
-                        false,
-                        config
+                    _ => {
+                        let unconfirmed = config
                             .consent()
                             .filter(|file| file.covers(parsed))
-                            .map(|file| file.day),
-                    ),
+                            .map(|file| file.day);
+                        consent_keychain_unreadable = unconfirmed.is_some()
+                            && self.with_seals(|keys| keys.consent_seal_unreadable(parsed));
+                        (Consent::Missing, false, unconfirmed)
+                    }
                 }
             }
             _ => (Consent::NotNeeded, false, None),
@@ -483,6 +489,7 @@ impl Store {
             consent_until_close,
             review_off,
             consent_unconfirmed,
+            consent_keychain_unreadable,
         }
     }
 
@@ -2081,5 +2088,49 @@ mod tests {
         assert!(after.review_skipped());
         assert_eq!(primary.len(), 0);
         assert_eq!(consent_store.len(), 1);
+    }
+
+    #[test]
+    fn a_keychain_that_cant_be_read_is_told_apart_from_a_consent_never_given() {
+        // #1490: after a restart the file still holds the consent; the form
+        // says whether the seal is missing or the keychain couldn't be read.
+        let (_folder, file, mut store) = on();
+        let consent_store = Arc::new(MemoryKeychain::new());
+        let own = || {
+            Some(Arc::new(Mutex::new(ProviderKeys::with_consent_store(
+                None,
+                Some(Box::new(Shared(consent_store.clone()))),
+            ))))
+        };
+        store.keys = own();
+        let (_, mut save_keys) = keys();
+        let _ = store.save(
+            &mut save_keys,
+            "https://api.example.com/v1",
+            "big",
+            KeyUse::None,
+            None,
+        );
+        assert!(store.give_consent(TODAY));
+
+        // Restart, keychain unreadable.
+        consent_store.fail_with(Some(KeychainError::Unavailable));
+        let mut after = Store::at(&file);
+        after.keys = own();
+        let form = after.form();
+        assert_eq!(form.consent, Consent::Missing);
+        assert_eq!(form.consent_unconfirmed, Some(TODAY));
+        assert!(form.consent_keychain_unreadable);
+
+        // Restart, keychain readable but the seal is gone: not "unreadable".
+        let empty = Arc::new(MemoryKeychain::new());
+        let mut after = Store::at(&file);
+        after.keys = Some(Arc::new(Mutex::new(ProviderKeys::with_consent_store(
+            None,
+            Some(Box::new(Shared(empty))),
+        ))));
+        let form = after.form();
+        assert_eq!(form.consent, Consent::Missing);
+        assert!(!form.consent_keychain_unreadable);
     }
 }

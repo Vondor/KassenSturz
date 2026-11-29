@@ -732,6 +732,10 @@ mod engine {
             // before it goes (D-935).
             ("reviewOff", QVariant::from(&form.review_off)),
             (
+                "consentKeychainUnreadable",
+                QVariant::from(&form.consent_keychain_unreadable),
+            ),
+            (
                 "consentUnconfirmedDay",
                 text(
                     &form
@@ -2596,6 +2600,7 @@ mod tests {
                 "capability",
                 "consent",
                 "consentDay",
+                "consentKeychainUnreadable",
                 "consentUnconfirmedDay",
                 "consentUntilClose",
                 "keyUse",

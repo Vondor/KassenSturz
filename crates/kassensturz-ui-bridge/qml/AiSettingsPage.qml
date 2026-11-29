@@ -561,7 +561,9 @@ Kirigami.ScrollablePage {
                     type: Kirigami.MessageType.Warning
                     visible: (page.form.consentUnconfirmedDay ?? "") !== ""
                         && addressField.text.trim() === (page.form.address ?? "")
-                    text: visible ? Plain.plain(page.i18nContext.i18nc("@info %1 is a date", "You agreed on %1, but KassenSturz can't confirm that agreement any more: it was kept only until KassenSturz closed, or it wasn't given in KassenSturz. Nothing is sent to this provider until you read what is sent and agree again.", page.form.consentUnconfirmedDay)) : ""
+                    text: !visible ? "" : page.form.consentKeychainUnreadable
+                        ? Plain.plain(page.i18nContext.i18nc("@info %1 is a date", "You agreed on %1, but KassenSturz can't read your password storage right now, so it can't confirm that agreement. Make sure the password storage (for example KWallet) is running and unlocked, then restart KassenSturz. Nothing is sent to this provider until the agreement can be confirmed or you agree again.", page.form.consentUnconfirmedDay))
+                        : Plain.plain(page.i18nContext.i18nc("@info %1 is a date", "You agreed on %1, but KassenSturz can't confirm that agreement any more: it was kept only until KassenSturz closed, or it wasn't given in KassenSturz. Nothing is sent to this provider until you read what is sent and agree again.", page.form.consentUnconfirmedDay))
                 }
 
                 AiConsentStatement {
@@ -870,6 +872,9 @@ Kirigami.ScrollablePage {
                     // A consent in the file that can't be confirmed: say
                     // why the user is asked again (B-324).
                     if ((page.form.consentUnconfirmedDay ?? "") !== "") {
+                        if (page.form.consentKeychainUnreadable) {
+                            return page.i18nContext.i18nc("@info %1 is a date", "You agreed on %1, but KassenSturz can't read your password storage right now, so it can't confirm that agreement. Make sure the password storage (for example KWallet) is running and unlocked, then restart KassenSturz. Nothing is sent to this provider until the agreement can be confirmed or you agree again.", page.form.consentUnconfirmedDay);
+                        }
                         return page.i18nContext.i18nc("@info %1 is a date", "You agreed on %1, but KassenSturz can't confirm that agreement any more: it was kept only until KassenSturz closed, or it wasn't given in KassenSturz. Nothing is sent to this provider until you read what is sent and agree again.", page.form.consentUnconfirmedDay);
                     }
                     return page.i18nContext.i18nc("@info", "This provider is on another computer. Nothing is sent to it until you have read what KassenSturz sends and agreed.");

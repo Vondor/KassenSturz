@@ -99,6 +99,8 @@ Goal: polish the Parts editor and KMyMoney split-memo handling, add inline *Chan
 
 - **US11.4** (`#1453`) · `todo` · Local-AI remaining-rounds nudge (`MAX_ROUNDS - 2`) and per-turn `read_bill` payload context guard in `kassensturz-ai-chat`.
 
+- **US11 follow-up** (`#1464`) · Delete shipped AI chat shortcuts from Settings and chat, with a settings backup on first deletion (D-1013).
+
 - **US11.5** (`#1454`) · `todo` · needs: US11.1, US11.2, US11.3, US11.4 · Phase 3 verification (Challenger audit, `kubuntu-test` & `win11` VM checks) and Beta release.
 
 Later (parked carry-overs, `D-1012`): `#1369` (next regular dependency update before Gold); `#1246` (before Gold).

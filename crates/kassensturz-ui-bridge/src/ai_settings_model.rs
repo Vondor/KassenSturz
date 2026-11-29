@@ -307,6 +307,16 @@ pub mod qobject {
         #[cxx_name = "builtinChatButton"]
         fn builtin_chat_button(self: &AiSettings, word: &QString) -> bool;
 
+        /// Whether the example still has a row in Settings.
+        #[qinvokable]
+        #[cxx_name = "hasBuiltinChatButton"]
+        fn has_builtin_chat_button(self: &AiSettings, word: &QString) -> bool;
+
+        /// Removes the example from Settings and the conversation shortcuts.
+        #[qinvokable]
+        #[cxx_name = "removeBuiltinChatButton"]
+        fn remove_builtin_chat_button(self: Pin<&mut AiSettings>, word: &QString) -> bool;
+
         /// Shows or hides the built-in chat button `word`. Returns whether
         /// that was saved, and emits `chatButtonsChanged`.
         #[qinvokable]
@@ -1087,6 +1097,38 @@ impl qobject::AiSettings {
 
     fn builtin_chat_button(&self, word: &QString) -> bool {
         builtin_chat_button_in(&crate::settings::Settings::user(), &word.to_string())
+    }
+
+    fn has_builtin_chat_button(&self, word: &QString) -> bool {
+        #[cfg(feature = "ai")]
+        {
+            crate::ai_chat_buttons::has_builtin_button(
+                &crate::settings::Settings::user(),
+                &word.to_string(),
+            )
+        }
+        #[cfg(not(feature = "ai"))]
+        {
+            let _ = word;
+            false
+        }
+    }
+
+    fn remove_builtin_chat_button(self: Pin<&mut Self>, word: &QString) -> bool {
+        #[cfg(feature = "ai")]
+        {
+            let saved =
+                crate::ai_settings::Store::user().remove_builtin_chat_button(&word.to_string());
+            if saved {
+                self.chat_buttons_changed();
+            }
+            saved
+        }
+        #[cfg(not(feature = "ai"))]
+        {
+            let _ = word;
+            false
+        }
     }
 
     fn set_builtin_chat_button(self: Pin<&mut Self>, word: &QString, shown: bool) -> bool {

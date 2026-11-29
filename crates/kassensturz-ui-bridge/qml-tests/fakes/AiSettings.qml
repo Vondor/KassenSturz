@@ -113,8 +113,15 @@ QtObject {
     property int nextButtonId: 1
     signal chatButtonsChanged()
 
-    function builtinChatButton(word) { return builtinButtons[word] !== false; }
+    function builtinChatButton(word) { return builtinButtons[word] === true; }
+    function hasBuiltinChatButton(word) { return typeof builtinButtons[word] === "boolean"; }
+    function removeBuiltinChatButton(word) {
+        return hasBuiltinChatButton(word) && setBuiltinChatButton(word, null);
+    }
     function setBuiltinChatButton(word, shown) {
+        if (!hasBuiltinChatButton(word)) {
+            return false;
+        }
         const next = Object.assign({}, builtinButtons);
         next[word] = shown;
         builtinButtons = next;

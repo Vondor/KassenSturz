@@ -95,6 +95,10 @@ The addresses for common providers are in the [longer guide](../CONNECT_AN_AI.md
 
 If you already use an AI program on your computer that can use "MCP" (a way for AI programs to ask other programs for information), it can ask KassenSturz for what it needs. This takes a few lines in that program's settings. The command is `kassensturz.mcp` for the Snap Store version, `kassensturz-mcp` for the Microsoft Store version, and `flatpak run --command=kassensturz-mcp io.github.vondor.KassenSturz` for the Flatpak; the [longer guide](../CONNECT_AN_AI.md) has the lines for each. At first it may do nothing; you allow reading, and if you like preparing changes, in **What the AI may do**. Every change it prepares still waits for your click in KassenSturz.
 
+## Chat shortcuts
+
+Under **Settings › AI provider and privacy… › Chat buttons**, switch off an example button to hide it or choose **Delete** to remove it from Settings and the chat. You can delete all four examples and still ask the same questions by typing them in the chat. Your own shortcuts and their order are saved on this computer.
+
 ## Switching it off again
 
 **Settings**, then switch off **AI features**. Everything about AI disappears from KassenSturz again and nothing of it runs.

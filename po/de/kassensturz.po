@@ -28789,17 +28789,26 @@ msgstr ""
 "Aufteilung vor, wenn eine Rechnung mehrere Kategorien betrifft, und behalte "
 "vorhandene Notizen bei."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:182
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:239
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Choose which built-in buttons appear in the chat, and add your own quick-"
-"prompt buttons. These buttons are kept on this computer only, never in your "
-"book."
-msgstr ""
-"Wählen Sie, welche eingebauten Schaltflächen im Chat erscheinen, und fügen "
-"Sie eigene Schnellstart-Schaltflächen hinzu. Diese Schaltflächen werden nur "
-"auf diesem Computer gespeichert, nie in Ihrem Buch."
+"Switch off an example button to hide it, or delete it to remove it "
+"permanently. You can also add your own chat shortcuts. Your choices are "
+"saved on this computer."
+msgstr "Schalten Sie eine Beispielschaltfläche aus, um sie auszublenden, oder löschen Sie sie dauerhaft. Sie können auch eigene Chat-Schaltflächen hinzufügen. Ihre Auswahl wird auf diesem Computer gespeichert."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:271
+#, kde-format
+msgctxt "@action:button delete a chat shortcut"
+msgid "Delete"
+msgstr "Löschen"
+
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:272
+#, kde-format
+msgctxt "@action:button %1 is a chat shortcut name"
+msgid "Delete %1"
+msgstr "%1 löschen"
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:188
 #, kde-format

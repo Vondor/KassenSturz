@@ -127,6 +127,9 @@ impl BuiltinChatButton {
     }
 }
 
+/// Stored in a built-in button's key when its Settings row has been deleted.
+pub const DELETED_CHAT_BUTTON: &str = "deleted";
+
 /// One user-defined custom quick-prompt button for the AI chat panel
 /// (US11.3, #1452, D-1013).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -751,10 +754,13 @@ pub fn write_tools_in(text: &str) -> bool {
 
 /// Whether the built-in chat button `button` is enabled in the settings
 /// file's `text` (US11.3, #1452, D-1013). Always `false` while AI is off
-/// (D-013); otherwise `true` unless explicitly set to `false`, so older
-/// settings files keep every built-in button on.
+/// (D-013), when hidden or when deleted. An absent key keeps the default.
 pub fn builtin_chat_button_in(text: &str, button: BuiltinChatButton) -> bool {
-    enabled_in(text) && value_in(text, GROUP, button.key()) != Some("false")
+    enabled_in(text)
+        && !matches!(
+            value_in(text, GROUP, button.key()),
+            Some("false" | DELETED_CHAT_BUTTON)
+        )
 }
 
 /// The permissions of the settings file's `text` (D-239, D-252). None while

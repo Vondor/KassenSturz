@@ -6,6 +6,7 @@
 // and checks US11.3 (#1452, D-1013):
 // - Built-in toggles hide and show built-in chat buttons immediately (while
 //   still respecting permissions).
+// - Shipped shortcuts can be deleted from Settings and chat.
 // - Custom buttons render enabled-only in display order with plain text (T-08).
 // - insertOnly: false sends immediately via chat.ask; insertOnly: true
 //   prefills the input box without sending.
@@ -268,6 +269,23 @@ Kirigami.ApplicationWindow {
                 presetBtn.clicked();
             }
             window.check(panel.customButtons.length === 3, "inbox preset button creates a ready-made enabled custom button");
+
+            // Delete both hidden and visible examples from their Settings rows.
+            // Remaining examples keep their permission-dependent behaviour.
+            for (const word of ["categories", "month", "rules", "describe_chart"]) {
+                const remove = window.find(buttonsSettings, "deleteBuiltinButton_" + word);
+                window.check(remove !== null, "delete control found for " + word);
+                if (remove !== null) {
+                    remove.clicked();
+                }
+                window.check(window.find(buttonsSettings, "builtinButtonSwitch_" + word) === null,
+                             "deleted example has no Settings row: " + word);
+                window.check(panel.features.indexOf(word) < 0, "deleted feature is absent: " + word);
+                window.check(panel.chartAllowed === (word !== "describe_chart"), "chart remains until explicitly deleted");
+            }
+            window.check(buttonsSettings.remainingBuiltins.length === 0, "all four examples can be deleted");
+            window.check(panel.customButtons.length === 3 && panel.customButtons[0].id === addedSend.id
+                         && panel.customButtons[1].id === addedInsert.id, "custom shortcuts keep their order after example deletion");
 
             // 6. D-013: open editorDialog, populate fields, then switch AI off:
             //    dialog closes and clears, both components hide, lists clear.

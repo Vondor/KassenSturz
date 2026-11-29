@@ -32,6 +32,7 @@ ColumnLayout {
         rules: true,
         describe_chart: true
     })
+    property var remainingBuiltins: []
     // User-defined custom quick-prompt buttons in display order.
     property var customButtons: []
     // Validation limits from Rust.
@@ -86,6 +87,7 @@ ColumnLayout {
                 rules: false,
                 describe_chart: false
             });
+            remainingBuiltins = [];
             customButtons = [];
             inboxConfigured = false;
             return;
@@ -100,6 +102,11 @@ ColumnLayout {
             rules: settings.builtinChatButton("rules"),
             describe_chart: settings.builtinChatButton("describe_chart")
         });
+        const remaining = builtinButtons.filter(button => settings.hasBuiltinChatButton(button.word));
+        if (remaining.length !== remainingBuiltins.length ||
+                remaining.some((button, index) => button.word !== remainingBuiltins[index].word)) {
+            remainingBuiltins = remaining;
+        }
         customButtons = settings.customChatButtons();
         refreshInboxConfigured();
     }
@@ -109,6 +116,14 @@ ColumnLayout {
     // triggers `reload()` and destroys the delegate before control returns.
     function toggleBuiltinButton(word: string, shown: bool) {
         const ok = settings.setBuiltinChatButton(word, shown);
+        saved(ok);
+        if (!ok) {
+            reload();
+        }
+    }
+
+    function removeBuiltinButton(word: string) {
+        const ok = settings.removeBuiltinChatButton(word);
         saved(ok);
         if (!ok) {
             reload();
@@ -221,27 +236,44 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: root.i18nContext.i18nc("@info", "Choose which built-in buttons appear in the chat, and add your own quick-prompt buttons. These buttons are kept on this computer only, never in your book.")
+        text: root.i18nContext.i18nc("@info", "Switch off an example button to hide it, or delete it to remove it permanently. You can also add your own chat shortcuts. Your choices are saved on this computer.")
     }
 
     Kirigami.Heading {
+        visible: root.remainingBuiltins.length > 0
         level: 3
         textFormat: Text.PlainText
         text: root.i18nContext.i18nc("@title:group", "Built-in buttons")
     }
 
     Repeater {
-        model: root.builtinButtons
+        model: root.remainingBuiltins
 
-        delegate: Controls.Switch {
+        delegate: RowLayout {
+            id: builtinRow
             required property var modelData
 
-            objectName: "builtinButtonSwitch_" + modelData.word
-            text: Plain.plain(modelData.label)
-            checked: root.builtinStates[modelData.word] === true
-            onToggled: {
-                ActionLog.taken("AiChatButtonsSettings_toggleBuiltin")
-                root.toggleBuiltinButton(modelData.word, checked)
+            Controls.Switch {
+                Layout.fillWidth: true
+                objectName: "builtinButtonSwitch_" + builtinRow.modelData.word
+                text: Plain.plain(builtinRow.modelData.label)
+                checked: root.builtinStates[builtinRow.modelData.word] === true
+                onToggled: {
+                    ActionLog.taken("AiChatButtonsSettings_toggleBuiltin")
+                    root.toggleBuiltinButton(builtinRow.modelData.word, checked)
+                }
+            }
+
+            Controls.Button {
+                objectName: "deleteBuiltinButton_" + builtinRow.modelData.word
+                flat: true
+                icon.name: "edit-delete"
+                text: root.i18nContext.i18nc("@action:button delete a chat shortcut", "Delete")
+                Accessible.name: root.i18nContext.i18nc("@action:button %1 is a chat shortcut name", "Delete %1", builtinRow.modelData.label)
+                onClicked: {
+                    ActionLog.taken("AiChatButtonsSettings_deleteBuiltin")
+                    root.removeBuiltinButton(builtinRow.modelData.word)
+                }
             }
         }
     }
@@ -251,6 +283,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         font: Kirigami.Theme.smallFont
+        visible: root.remainingBuiltins.length > 0
         text: root.i18nContext.i18nc("@info", "Built-in buttons only appear in the chat when the permissions above also allow them.")
     }
 

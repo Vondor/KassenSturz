@@ -11,8 +11,8 @@
 use std::collections::HashSet;
 
 use kassensturz_core::ai_switch::{
-    BuiltinChatButton, CUSTOM_CHAT_BUTTONS_KEY, CustomChatButton, ENABLED_KEY, GROUP,
-    MAX_CUSTOM_CHAT_BUTTONS, ON, is_valid_chat_button_id, sanitize_chat_button_label,
+    BuiltinChatButton, CUSTOM_CHAT_BUTTONS_KEY, CustomChatButton, DELETED_CHAT_BUTTON, ENABLED_KEY,
+    GROUP, MAX_CUSTOM_CHAT_BUTTONS, ON, is_valid_chat_button_id, sanitize_chat_button_label,
     sanitize_chat_button_prompt, validate_chat_button_label, validate_chat_button_prompt,
 };
 use serde_json::{Value, json};
@@ -47,8 +47,15 @@ pub(crate) fn builtin_chat_button_in(settings: &Settings, word: &str) -> bool {
     };
     match settings.text(GROUP, button.key()).as_str() {
         "" => button.on_by_default(),
-        value => value != "false",
+        value => !matches!(value, "false" | DELETED_CHAT_BUTTON),
     }
+}
+
+/// Whether this built-in example still has a Settings row, even when hidden.
+pub(crate) fn has_builtin_button(settings: &Settings, word: &str) -> bool {
+    ai_enabled_in(settings)
+        && BuiltinChatButton::from_word(word)
+            .is_some_and(|button| settings.text(GROUP, button.key()) != DELETED_CHAT_BUTTON)
 }
 
 /// Shows or hides the built-in chat button `word` in `settings`. Returns
@@ -60,7 +67,8 @@ pub(crate) fn set_builtin_chat_button_in(settings: &Settings, word: &str, shown:
     let Some(button) = BuiltinChatButton::from_word(word) else {
         return false;
     };
-    settings.set_text(GROUP, button.key(), if shown { ON } else { "false" })
+    settings.text(GROUP, button.key()) != DELETED_CHAT_BUTTON
+        && settings.set_text(GROUP, button.key(), if shown { ON } else { "false" })
 }
 
 /// Parses custom chat buttons from the compact JSON string stored in
@@ -314,6 +322,7 @@ mod tests {
     };
 
     use super::*;
+    use crate::ai_settings::{CHAT_BUTTON_BACKUP_SUFFIX, Store};
     use crate::test_folder::TestFolder;
 
     fn settings_with_ai_on() -> (TestFolder, std::path::PathBuf, Settings) {
@@ -363,6 +372,66 @@ mod tests {
         // Turning back on works too.
         assert!(set_builtin_chat_button_in(&fresh, "categories", true));
         assert!(builtin_chat_button_in(&Settings::at(&file), "categories"));
+    }
+
+    #[test]
+    fn deleting_examples_migrates_legacy_settings_once_and_preserves_custom_shortcuts() {
+        let (_folder, file, settings) = settings_with_ai_on();
+        // An older profile with a hidden example, an explicitly enabled one,
+        // default examples, and two custom shortcuts in the user's order.
+        assert!(set_builtin_chat_button_in(&settings, "month", false));
+        assert!(set_builtin_chat_button_in(&settings, "rules", true));
+        for (label, insert_only) in [("Weekly", true), ("Monthly", false)] {
+            assert!(matches!(
+                add_custom_chat_button_in(&settings, label, "Show my overview", insert_only),
+                SaveButtonResult::Saved(_)
+            ));
+        }
+        let custom = custom_chat_buttons_in(&settings);
+        let before = std::fs::read(&file).unwrap();
+        let backup = file.with_file_name(format!("kassensturzrc{CHAT_BUTTON_BACKUP_SUFFIX}"));
+        let store = Store::at(&file);
+        assert!(!store.remove_builtin_chat_button("unknown"));
+        assert!(!backup.exists());
+
+        for button in BuiltinChatButton::ALL {
+            let settings = Settings::at(&file);
+            assert!(has_builtin_button(&settings, button.word()));
+            assert_eq!(
+                builtin_chat_button_in(&settings, button.word()),
+                button != BuiltinChatButton::Month
+            );
+            assert!(store.remove_builtin_chat_button(button.word()));
+            let fresh = Settings::at(&file);
+            assert!(!has_builtin_button(&fresh, button.word()));
+            assert!(!builtin_chat_button_in(&fresh, button.word()));
+            assert!(!set_builtin_chat_button_in(&fresh, button.word(), true));
+            assert!(!Store::at(&file).remove_builtin_chat_button(button.word()));
+        }
+        let fresh = Settings::at(&file);
+        let written = std::fs::read_to_string(&file).unwrap();
+        for button in BuiltinChatButton::ALL {
+            assert!(!has_builtin_button(&fresh, button.word()));
+            assert!(!read_builtin_from_file(&written, button));
+        }
+        assert_eq!(custom_chat_buttons_in(&fresh), custom);
+        assert_eq!(std::fs::read(backup).unwrap(), before);
+    }
+
+    #[test]
+    fn a_failed_migration_backup_leaves_the_example_and_file_intact() {
+        let (_folder, file, settings) = settings_with_ai_on();
+        let before = std::fs::read(&file).unwrap();
+        let backup = file.with_file_name(format!("kassensturzrc{CHAT_BUTTON_BACKUP_SUFFIX}"));
+        std::fs::create_dir(&backup).unwrap();
+        assert!(!Store::at(&file).remove_builtin_chat_button("month"));
+        assert!(has_builtin_button(&settings, "month"));
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+
+        std::fs::remove_dir(&backup).unwrap();
+        assert!(Store::at(&file).remove_builtin_chat_button("month"));
+        assert!(!has_builtin_button(&Settings::at(&file), "month"));
+        assert_eq!(std::fs::read(backup).unwrap(), before);
     }
 
     #[test]
@@ -582,6 +651,8 @@ mod tests {
         for button in BuiltinChatButton::ALL {
             assert!(!builtin_chat_button_in(&settings, button.word()));
             assert!(!set_builtin_chat_button_in(&settings, button.word(), true));
+            assert!(!has_builtin_button(&settings, button.word()));
+            assert!(!Store::at(&file).remove_builtin_chat_button(button.word()));
         }
         assert!(custom_chat_buttons_in(&settings).is_empty());
         assert_eq!(

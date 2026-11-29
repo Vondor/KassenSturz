@@ -2042,6 +2042,18 @@ mod tests {
         assert_eq!(keys(&sets[0]), ["count", "id"]);
         assert_eq!(text_of(&sets[0], "id"), "3");
         assert_eq!(number_of(&sets[0], "count"), 2);
+
+        let validated = Answer {
+            notes: vec![kassensturz_ai_chat::AnswerNote::CheckedOnly],
+            ..answer
+        };
+        let object = finished_object(&validated, &[], &[]);
+        let notes = list_of(&object, "notes");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(
+            notes[0].value::<QString>().map(|note| note.to_string()),
+            Some("checked-only".to_owned())
+        );
     }
 
     #[test]

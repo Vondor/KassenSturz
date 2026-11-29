@@ -16,13 +16,14 @@ use kassensturz_ai::{
 pub use kassensturz_ai_tools::BILL_BUDGET_HINT;
 use kassensturz_ai_tools::refusal::{REFUSAL_KEYWORDS, RefusalReasons};
 use kassensturz_ai_tools::{
-    BILL_FOLDER, ChangeSet, DRAFT_ISSUE, EditError, Figures, Folders, Function, INBOX,
+    BILL_FOLDER, CHECK_ONLY, ChangeSet, DRAFT_ISSUE, EditError, Figures, Folders, Function, INBOX,
     IssueContext, IssueDraft, MAX_VIEWS_PER_ANSWER, NoteSuggestion, OPEN_PAGE, PROPOSE_CHANGES,
     PROPOSE_VIEW_NAME, PageTarget, ProposedChange, READ_BILL, SUGGEST_NOTE, ToolError, Unverified,
     bill_folder_answer_allowed, check_numbers, description_titles, draft_issue,
     inbox_answer_allowed, label_numbers, open_page_allowed, prepare_named_with_folders,
     propose_spec, propose_view_spec, propose_view_text, read_bill, read_bill_allowed,
-    readable_functions, suggest_note, unique_codes, validate_read_bill_call, view_choices,
+    readable_functions, suggest_note, take_check_only, unique_codes, validate_read_bill_call,
+    view_choices,
 };
 #[cfg(feature = "debug-log")]
 use kassensturz_ai_tools::{MAX_LOG_ENTRIES, READ_DEBUG_LOG, read_debug_log};
@@ -476,6 +477,8 @@ pub struct ChatSession {
     /// Whether the last call of `propose_changes` or `propose_view` in the
     /// question under way was refused.
     last_change_refused: bool,
+    /// Whether this turn successfully checked a proposal without preparing a set.
+    checked_only: bool,
     /// The names KassenSturz gave to IDs in the functions' results, so an
     /// ID in an answer can be replaced by its name (#858).
     names_by_id: HashMap<String, String>,
@@ -542,6 +545,7 @@ impl ChatSession {
             view_refusals: 0,
             chart_failed: None,
             last_change_refused: false,
+            checked_only: false,
             names_by_id: HashMap::new(),
             #[cfg(feature = "debug-log")]
             debug_log: DebugLog::none(),
@@ -738,6 +742,7 @@ impl ChatSession {
         self.view_refusals = 0;
         self.chart_failed = None;
         self.last_change_refused = false;
+        self.checked_only = false;
         self.category_question = names_a_category(book, question);
         self.whole_totals = Figures::new();
         self.category_figures = Figures::new();
@@ -933,6 +938,7 @@ impl ChatSession {
                     && self.page.is_none()
                     && self.note.is_none()
                     && self.chart_failed.is_none()
+                    && !self.checked_only
                 {
                     return Err(ChatError::EmptyAnswer);
                 }
@@ -966,6 +972,7 @@ impl ChatSession {
                 let changes = std::mem::take(&mut self.proposed);
                 let no_change =
                     self.last_change_refused && changes.is_empty() && self.chart_failed.is_none();
+                let checked_only = self.checked_only && !no_change && changes.is_empty();
                 let title_numbers = changes.iter().map(|set| self.title_numbers(set)).collect();
                 let turn = Turn {
                     prepared: !changes.is_empty()
@@ -974,7 +981,7 @@ impl ChatSession {
                     opened: self.page.is_some(),
                     called: !made.is_empty(),
                     overview: self.mode == Mode::Overview,
-                    no_change_said: no_change,
+                    no_change_said: no_change || checked_only,
                 };
                 let book_names = if turn.called || turn.overview {
                     HashSet::new()
@@ -982,6 +989,9 @@ impl ChatSession {
                     book_names(book)
                 };
                 let mut notes = notes::notes_for(&reply.text, turn, &book_names);
+                if checked_only {
+                    notes.push(AnswerNote::CheckedOnly);
+                }
                 if web_addresses > 0 {
                     notes.push(notes::AnswerNote::WebAddressLeftOut);
                 }
@@ -1085,6 +1095,7 @@ impl ChatSession {
         let permissions = self.permissions();
         let folders = self.folders();
         let mut view_refused = false;
+        let mut check_only_request = false;
         let mut images: Vec<ImageAttachment> = Vec::new();
         let outcome = if call.name == PROPOSE_VIEW_NAME {
             // The text itself, so a key written twice is seen (D-353).
@@ -1106,9 +1117,9 @@ impl ChatSession {
                 })
                 .and_then(|arguments| {
                     if call.name == PROPOSE_CHANGES.name {
-                        // Prepared for the user, never applied here (T-27).
-                        // A bill whose total differs from the bank's starts
-                        // left out for the user to check on purpose (D-751).
+                        check_only_request =
+                            !matches!(arguments.get(CHECK_ONLY), None | Some(Value::Bool(false)));
+                        let (check_only, arguments) = take_check_only(&arguments)?;
                         prepare_named_with_folders(
                             book,
                             PROPOSE_CHANGES.name,
@@ -1118,6 +1129,20 @@ impl ChatSession {
                             &folders,
                         )
                         .and_then(|proposal| {
+                            if check_only {
+                                // The validator reads the current book and folder state.
+                                // Keep its details and figures out of the model's result.
+                                self.checked_only = true;
+                                return Ok(kassensturz_ai_tools::Output {
+                                    value: json!({
+                                        "check_only": true,
+                                        "status": "validated",
+                                    }),
+                                    figures: Figures::new(),
+                                });
+                            }
+                            // A differing bill starts left out for the user to check
+                            // on purpose, only when submitting for review (D-751).
                             let changes = proposal
                                 .changes
                                 .leave_out_differing_bills(book, permissions)
@@ -1234,7 +1259,11 @@ impl ChatSession {
                         });
                     }
                 }
-                let answer = tool_error_answer(&call.name, &report, &error);
+                let answer = if check_only_request {
+                    json!({ "error": report.code })
+                } else {
+                    tool_error_answer(&call.name, &report, &error)
+                };
                 let answer = match round_note {
                     Some(note) => with_round_budget_note(answer, note),
                     None => answer,
@@ -1632,11 +1661,18 @@ fn function_specs(
     }
     let propose_permissions = effective_permissions(permissions, folders);
     specs.extend(
-        propose_spec(propose_permissions).map(|propose| FunctionSpec {
-            name: propose.name.to_owned(),
-            description: propose.description,
-            parameters: serde_json::from_str(&propose.parameters)
-                .unwrap_or_else(|_| json!({"type": "object"})),
+        propose_spec(propose_permissions).map(|propose| {
+            let mut parameters: Value = serde_json::from_str(&propose.parameters)
+                .expect("propose_changes schema is JSON");
+            parameters["properties"][CHECK_ONLY] = json!({
+                "type": "boolean",
+                "description": "Validate the proposal without submitting it for review. Returns status validated or an error code. Submit again without check_only to prepare it for review. Default false.",
+            });
+            FunctionSpec {
+                name: propose.name.to_owned(),
+                description: propose.description,
+                parameters,
+            }
         }),
     );
     specs.extend(propose_view_spec(permissions).map(|view| FunctionSpec {
@@ -2149,7 +2185,7 @@ mod tests {
             specs[FUNCTIONS.len() + bill_tools + 3].name,
             SUGGEST_NOTE.name
         );
-        for (spec, function) in specs.iter().zip(FUNCTIONS.iter().chain([
+        for (spec, function) in specs.into_iter().zip(FUNCTIONS.iter().chain([
             &BILL_FOLDER,
             &INBOX,
             &READ_BILL,
@@ -2159,8 +2195,18 @@ mod tests {
             &SUGGEST_NOTE,
         ])) {
             assert_eq!(spec.name, function.name);
+            let mut parameters = spec.parameters;
+            if function.name == PROPOSE_CHANGES.name {
+                // Chat adds one optional boolean to the shared proposal schema.
+                let check_only = parameters["properties"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove(CHECK_ONLY)
+                    .unwrap();
+                assert_eq!(check_only["type"], "boolean");
+            }
             assert_eq!(
-                spec.parameters,
+                parameters,
                 serde_json::from_str::<Value>(function.parameters).unwrap(),
                 "{}'s parameters are JSON",
                 function.name

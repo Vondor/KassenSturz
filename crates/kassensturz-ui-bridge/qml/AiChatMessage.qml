@@ -313,6 +313,8 @@ ColumnLayout {
             switch (item.message.note) {
             case "nothing-prepared":
                 return item.i18nContext.i18nc("@info said by KassenSturz under an AI answer", "No change was prepared, whatever the answer says. Nothing waits for your review. Ask again if you want the AI to try once more.");
+            case "checked-only":
+                return item.i18nContext.i18nc("@info said by KassenSturz after validation without submission", "KassenSturz checked the proposal. There is nothing to confirm. Ask the AI to submit it when you want to review it.");
             case "nothing-opened":
                 return item.i18nContext.i18nc("@info said by KassenSturz under an AI answer", "No page was opened, whatever the answer says. Ask again, or open the page yourself.");
             case "not-checked":

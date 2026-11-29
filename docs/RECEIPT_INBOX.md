@@ -58,6 +58,7 @@ A bill that is no longer in its place: *"This bill isn't where it was: <path>. P
   - `bill_total` is exact decimal text of the figure the AI read, `bill_currency` an ISO 4217 code (D-751, §4). Both optional; without them the card says "the AI did not give a total, check the bill yourself".
   - **No destination field exists.** The archive path is built by code from the transaction (§5). Text inside a document cannot choose where a file goes.
   - It combines with `split_transactions` in the same set: one confirmation, one Undo for the split, the link and the move.
+  - In the built-in chat, asking to validate first lets the model use `propose_changes` with `check_only: true`. The call uses the usual proposal validator and current permissions. The model receives a fixed validation status or the existing error code. Amounts, counts, receipt contents and matching details stay in KassenSturz. A validation leaves the book and inbox untouched and creates no review card. A separate submission opens the normal confirmation card (#1461).
 - `attach_bills` and `bill_folder` work alongside `read_bill` across both built-in chat and MCP (D-739, revised by D-990).
 
 ## 4. Every figure is checked in code (D-751)

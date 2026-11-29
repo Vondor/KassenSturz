@@ -50,6 +50,11 @@ for qml in $(grep -rl 'KI18nContext {' crates --include='*.qml'); do
     fi
 done
 
+# A msgstr that repeats its own text in continuation lines shows twice in the
+# app, run together (#1481).
+python3 tools/check-po-duplicates.py --self-test || failed=1
+python3 tools/check-po-duplicates.py || failed=1
+
 for po in po/*/kassensturz.po; do
     [ -e "$po" ] || continue
     copy="$work/$(basename "$(dirname "$po")").po"

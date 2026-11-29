@@ -15,7 +15,7 @@ At the start, KassenSturz makes categories for you (money in, such as Salary; mo
 - **Add category** makes a new one. It is either for money you receive or for money you spend.
 - Click a category to **rename** it or **move** it.
 - If you change the name, the category changes in all its transactions too; the transactions themselves stay as they are.
-- You can delete a category only when it has no transactions left; KassenSturz tells you to put them into another category first. A category for money in belongs only inside another one for money in, and a category for money out only inside one for money out.
+- Open a category and choose **Delete category**. If a transaction, another category, a Rule, a budget or a planned payment still uses it, KassenSturz tells you what to change first. You can undo a deletion. A category for money in belongs only inside another one for money in, and a category for money out only inside one for money out.
 
 ## "Not sorted yet"
 

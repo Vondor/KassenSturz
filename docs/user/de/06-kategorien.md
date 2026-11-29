@@ -15,7 +15,7 @@ KassenSturz legt beim Start Kategorien für Sie an (Einnahmen wie Gehalt, Ausgab
 - **Kategorie hinzufügen** legt eine neue an. Sie ist entweder für Geld, das Sie erhalten, oder für Geld, das Sie ausgeben.
 - Klicken Sie eine Kategorie an, um sie **umzubenennen** oder **zu verschieben**.
 - Ändern Sie den Namen, ändert sich die Kategorie in allen Buchungen mit; die Buchungen selbst bleiben.
-- Löschen geht nur, wenn die Kategorie keine Buchungen mehr hat; KassenSturz sagt Ihnen, dass Sie diese zuerst einer anderen Kategorie zuordnen müssen. Eine Kategorie für Einnahmen gehört nur in eine für Einnahmen, eine für Ausgaben nur in eine für Ausgaben.
+- Öffnen Sie eine Kategorie und wählen Sie **Kategorie löschen**. Wird sie noch von einer Buchung, einer anderen Kategorie, einer Regel, einem Budget oder einer geplanten Zahlung verwendet, sagt Ihnen KassenSturz, was Sie zuerst ändern müssen. Sie können das Löschen rückgängig machen. Eine Kategorie für Einnahmen gehört nur in eine für Einnahmen, eine für Ausgaben nur in eine für Ausgaben.
 
 ## „Noch nicht zugeordnet“
 

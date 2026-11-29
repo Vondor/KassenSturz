@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 KassenSturz contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Adds a category, or renames and moves one (D-082). A category goes inside
-// another one of its kind, or stays at the top level; moving it takes
+// Adds, renames or moves a category (D-082), and deletes unused categories.
+// Moving a category inside another of its kind or to the top level takes
 // everything inside it and all its transactions along.
 
 import QtQuick
@@ -31,7 +31,7 @@ Kirigami.ScrollablePage {
         return found.code === undefined ? found : [];
     }
 
-    // The page is done: a category was added, or the changes were saved.
+    // The page is done after adding, editing or deleting a category.
     signal done()
     // The user wants to set a budget for this category (M6c.5).
     signal setBudgetClicked(categoryId: string)
@@ -58,8 +58,39 @@ Kirigami.ScrollablePage {
                 ActionLog.taken("CategoryPage_setBudget")
                 page.setBudgetClicked(page.categoryId)
             }
+        },
+        Kirigami.Action {
+            visible: !page.adding
+            icon.name: "edit-delete"
+            text: page.i18nContext.i18nc("@action:button", "Delete category…")
+            onTriggered: {
+                ActionLog.taken("CategoryPage_openDelete")
+                deleteDialog.open()
+            }
         }
     ]
+
+    Kirigami.PromptDialog {
+        id: deleteDialog
+        title: Plain.plain(page.i18nContext.i18nc("@title:window %1 is a category name", "Delete %1?", page.categoryName))
+        subtitle: page.i18nContext.i18nc("@info", "You can delete this category if nothing uses it. You can undo this.")
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: [
+            Kirigami.Action {
+                icon.name: "edit-delete"
+                text: page.i18nContext.i18nc("@action:button", "Delete category")
+                onTriggered: {
+                    ActionLog.taken("CategoryPage_delete")
+                    deleteDialog.close()
+                    const result = page.categories.removeCategory(page.categoryId);
+                    error.result = result;
+                    if (result.code === undefined) {
+                        page.done();
+                    }
+                }
+            }
+        ]
+    }
 
     // The ID of the category chosen in the list, empty for the top level.
     function chosenParent(): string {

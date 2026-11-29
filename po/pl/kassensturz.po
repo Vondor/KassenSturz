@@ -20951,6 +20951,14 @@ msgid ""
 " review. Ask again if you want the AI to try once more."
 msgstr "Nie przygotowano żadnej zmiany, niezależnie od tego, co mówi odpowiedź. Nic nie czeka na Twoje sprawdzenie. Zapytaj ponownie, jeśli chcesz, aby AI spróbowało jeszcze raz."
 
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:295
+#, kde-format
+msgctxt "@info said by KassenSturz after validation without submission"
+msgid ""
+"KassenSturz checked the proposal. There is nothing to confirm. Ask the AI to "
+"submit it when you want to review it."
+msgstr "KassenSturz sprawdził propozycję. Nie ma nic do potwierdzenia. Gdy zechcesz ją przejrzeć, poproś AI o jej przesłanie."
+
 msgctxt "@info said by KassenSturz under an AI answer"
 msgid ""
 "No page was opened, whatever the answer says. Ask again, or open the "

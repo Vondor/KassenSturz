@@ -23108,6 +23108,14 @@ msgstr ""
 "Nichts wartet auf Ihre Prüfung. Fragen Sie noch einmal, wenn die KI es "
 "noch einmal versuchen soll."
 
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:295
+#, kde-format
+msgctxt "@info said by KassenSturz after validation without submission"
+msgid ""
+"KassenSturz checked the proposal. There is nothing to confirm. Ask the AI to "
+"submit it when you want to review it."
+msgstr "KassenSturz hat den Vorschlag geprüft. Sie können noch nichts bestätigen. Wenn Sie den Vorschlag ansehen möchten, bitten Sie die KI, ihn einzureichen."
+
 msgctxt "@info said by KassenSturz under an AI answer"
 msgid ""
 "No page was opened, whatever the answer says. Ask again, or open the "

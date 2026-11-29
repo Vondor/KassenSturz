@@ -21,6 +21,8 @@ use std::collections::{HashMap, HashSet};
 pub enum AnswerNote {
     /// The answer says a change is prepared, but no change set was.
     NothingPrepared,
+    /// A proposal was validated without being submitted for review.
+    CheckedOnly,
     /// The answer says a page is open, but none was opened.
     NothingOpened,
     /// The answer names book data, but the turn called no function.
@@ -42,6 +44,7 @@ impl AnswerNote {
     pub const fn key(self) -> &'static str {
         match self {
             Self::NothingPrepared => "nothing-prepared",
+            Self::CheckedOnly => "checked-only",
             Self::NothingOpened => "nothing-opened",
             Self::NotChecked => "not-checked",
             Self::CannotPay => "cannot-pay",
@@ -98,6 +101,8 @@ const PREPARED: &[&str] = &[
     "waiting for your review",
     "waiting for your confirmation",
     "ready to confirm",
+    "proposal is ready",
+    "vorschlag ist bereit",
     "zur bestätigung bereit",
     "zur überprüfung bereit",
     "wartet auf ihre bestätigung",

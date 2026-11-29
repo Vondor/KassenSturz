@@ -101,6 +101,8 @@ Goal: polish the Parts editor and KMyMoney split-memo handling, add inline *Chan
 
 - **US11.5** (`#1454`) · `todo` · needs: US11.1, US11.2, US11.3, US11.4 · Phase 3 verification (Challenger audit, `kubuntu-test` & `win11` VM checks) and Beta release.
 
+- **US11 follow-up** (`#1461`) · Built-in AI chat validates receipt proposals on request and opens a review card on submission.
+
 Later (parked carry-overs, `D-1012`): `#1369` (next regular dependency update before Gold); `#1246` (before Gold).
 
 ## How to pick work

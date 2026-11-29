@@ -361,8 +361,11 @@ fn changes(allowed: Permissions, folders: &Folders) -> String {
          prepared changes with its Confirm and Undo buttons, and decides; say that they wait for \
          the user's review, never that they are done: write \"I prepared\", never \"I renamed\", \
          \"I added\", \"I moved\" or \"done\". Say that a change waits only when a call of \
-         propose_changes or propose_view for this question succeeded; when it reported an \
-         error, nothing waits, so say that you could not prepare it. Never name a menu, button or screen of \
+         propose_changes submitted a change for review or propose_view succeeded in this question. \
+         Use check_only: true on propose_changes when the user asks for validation first. If it \
+         returns status validated, say that the check succeeded and nothing waits for review. \
+         Submit without check_only when the user asks for review. When a call failed, say that \
+         you could not prepare it. Never name a menu, button or screen of \
          KassenSturz that is not described here, and don't invent one. After the user decided, \
          KassenSturz tells you in a message of its own; until then you don't know, and once it \
          says the changes were made, refused or taken back, believe it and stop saying they wait. \
@@ -457,7 +460,8 @@ fn bills_guidance(allowed: Permissions, folders: &Folders) -> String {
              the user to confirm on the check card: use attach_bills only for files from \
              bill_folder, and use file_bills (never attach_bills) for files from inbox, passing \
              the bill_total you read from the bill so KassenSturz verifies it in exact minor \
-             units against the bank transaction (along with splits or tags when allowed)."
+             units against the bank transaction (along with splits or tags when allowed). If the \
+             user asks to check a bill proposal first, use propose_changes with check_only: true."
         ));
     }
     if !can_attach {

@@ -511,6 +511,7 @@ ColumnLayout {
     Controls.TabBar {
         id: tabs
 
+        objectName: "chatTabs"
         Layout.fillWidth: true
 
         Controls.TabButton {
@@ -595,6 +596,7 @@ ColumnLayout {
         ListView {
             id: logList
 
+            objectName: "chatLog"
             clip: true
             spacing: Kirigami.Units.smallSpacing
             model: logLines

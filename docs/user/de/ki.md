@@ -76,7 +76,7 @@ Wenn Sie am Ende der geführten Einrichtung (Seite 3) mit Ja geantwortet haben, 
 
 Auf derselben Seite ist unter **Was die KI darf** zunächst jede Erlaubnis ausgeschaltet: Die KI liest und ändert nichts in Ihrem Buch, bis Sie es erlauben, Zeile für Zeile. Schalten Sie ein, womit Sie einverstanden sind. Für Fragen genügt das Lesen.
 
-Wählen Sie dann oben im Fenster **KI fragen** und tippen Sie Ihre Frage. Eine Frage braucht auf einem Computer mit passender Grafikkarte meist 20 bis 90 Sekunden.
+Wählen Sie dann oben im Fenster **KI fragen** und tippen Sie Ihre Frage. Mit **Umschalt+Eingabetaste** beginnen Sie eine neue Zeile, mit der **Eingabetaste** senden Sie die Frage. Das Eingabefeld wächst beim Tippen oder Einfügen. Wenn der Text zu lang wird, können Sie im Feld scrollen. Eine Frage braucht auf einem Computer mit passender Grafikkarte meist 20 bis 90 Sekunden.
 
 ## Weg 2: ein Anbieter im Internet
 

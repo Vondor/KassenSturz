@@ -80,7 +80,6 @@ pub const ACTIONS: &[&str] = &[
     "AiChatPanel_detachClicked",
     "AiChatPanel_hideSuggestion",
     "AiChatPanel_newConversation",
-    "AiChatPanel_questionAi",
     "AiChatPanel_runCustomButton",
     "AiChatPanel_stop",
     "AiChatPanel_useSuggestion",

@@ -259,8 +259,8 @@ ColumnLayout {
     }
 
     function ask() {
-        const question = questionField.text.trim();
-        if (!sendQuestion(question)) {
+        const question = questionField.text;
+        if (question.trim() === "" || !sendQuestion(question)) {
             return;
         }
         questionField.text = "";
@@ -755,24 +755,49 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
 
-        Controls.TextField {
-            id: questionField
-
+        Controls.ScrollView {
+            objectName: "chatComposerScroll"
             Layout.fillWidth: true
-            enabled: !panel.chat.busy && panel.hasProvider
-            placeholderText: panel.i18nContext.i18nc("@info:placeholder", "Ask about your book…")
-            inputMethodHints: Qt.ImhNoPredictiveText
-            // A suggestion the user hasn't changed reads as one (B-386).
-            font.italic: panel.suggested
-            Accessible.name: panel.i18nContext.i18nc("@label:textbox", "Your question for the AI")
-            Accessible.description: panel.suggested ? suggestedNote.text : ""
-            onAccepted: {
-                ActionLog.taken("AiChatPanel_questionAi")
-                panel.ask()
+            Layout.preferredHeight: Math.min(questionField.implicitHeight,
+                Math.max(askButton.implicitHeight, Math.min(panel.height / 4, Kirigami.Units.gridUnit * 8)))
+            Layout.minimumWidth: 0
+            contentWidth: availableWidth
+            Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
+
+            Controls.TextArea {
+                id: questionField
+
+                objectName: "chatComposer"
+                enabled: !panel.chat.busy && panel.hasProvider
+                placeholderText: panel.i18nContext.i18nc("@info:placeholder", "Ask about your book…")
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                inputMethodHints: Qt.ImhNoPredictiveText
+                // A suggestion the user hasn't changed reads as one (B-386).
+                font.italic: panel.suggested
+                readonly property string keyboardHint: panel.i18nContext.i18nc("@info keyboard shortcuts for the chat input", "Enter sends your question. Shift+Enter adds a new line.")
+                Accessible.name: panel.i18nContext.i18nc("@label:textbox", "Your question for the AI")
+                Accessible.description: panel.suggested ? suggestedNote.text + " " + keyboardHint : keyboardHint
+                Controls.ToolTip.text: keyboardHint
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+                Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+                Keys.onPressed: event => {
+                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                            && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
+                            && !inputMethodComposing) {
+                        event.accepted = true;
+                        askButton.click();
+                    }
+                }
             }
         }
 
         Controls.Button {
+            id: askButton
+
+            Layout.alignment: Qt.AlignBottom
             visible: !panel.chat.busy
             enabled: questionField.text.trim() !== "" && panel.hasProvider
             icon.name: "mail-send"
@@ -784,6 +809,7 @@ ColumnLayout {
         }
 
         Controls.Button {
+            Layout.alignment: Qt.AlignBottom
             visible: panel.chat.busy
             enabled: !panel.stopping
             icon.name: "process-stop"

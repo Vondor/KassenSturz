@@ -160,6 +160,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     font.bold: true
+                    // Wrap in a narrow sidebar instead of clipping (#1500).
+                    wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                     text: item.i18nContext.i18nc("@label heads the list saying what each figure in the answer is in the user's book", "What the figures in this answer are in your book")
                 }

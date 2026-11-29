@@ -174,6 +174,9 @@ Item {
             // What goes, in a few words (D-935).
             Controls.Label {
                 Layout.fillWidth: true
+                // With Details open the room goes to the request itself, so
+                // the box stays readable at large scaling (issue #1494).
+                visible: !details.checked
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: review.i18nContext.i18nc("@info %1 is a web address, %2 the name of an AI model", "KassenSturz is about to send a request to %1 (model %2). Look at what it holds, then send it or stop.", review.request.address ?? "", review.request.model ?? "")
@@ -184,6 +187,7 @@ Item {
 
                 objectName: "reviewSummary"
                 Layout.fillWidth: true
+                visible: !details.checked
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: {
@@ -237,7 +241,7 @@ Item {
                     objectName: "reviewBodyScroll"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 14
-                    Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+                    Layout.minimumHeight: Kirigami.Units.gridUnit * 8
                     clip: true
 
                     Controls.TextArea {

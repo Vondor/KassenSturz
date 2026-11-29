@@ -184,12 +184,14 @@ impl qobject::BackupCopies {
         };
         let (found, problem) =
             backup_copies::listed(&book, &id, &own_backup_folder(), chosen.as_deref());
-        // The technical line (RVS1 B5, #1488) only when something is off.
-        let detail = if problem.is_some() || found.is_empty() {
-            backup_copies::problem_detail(&book, &id, &own_backup_folder(), chosen.as_deref())
-        } else {
-            String::new()
-        };
+        // The technical line (RVS1 B5, #1488) only when a folder can't be read.
+        let detail = backup_copies::problem_detail(
+            problem,
+            &book,
+            &id,
+            &own_backup_folder(),
+            chosen.as_deref(),
+        );
         backups_object(
             &found,
             problem.map(backup_copies::problem_code),

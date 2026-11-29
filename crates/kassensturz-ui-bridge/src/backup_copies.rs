@@ -287,12 +287,22 @@ pub fn listed(
     (found, problem)
 }
 
-/// A line of technical detail about why the list of backups may be empty or
-/// the chosen folder unreadable, for the bug report (RVS1 B5, #1488): the
+/// A line of technical detail about why the chosen folder couldn't be read,
+/// empty when `problem` is `None`, for the bug report (RVS1 B5, #1488): the
 /// book's tag, what reading each folder gave (the error's kind and the
 /// system's own error number, or the count of entries) and how many copies
 /// of each sort were found. No path and no name is in it (D-730).
-pub fn problem_detail(book: &Path, id: &BookId, backups: &Path, chosen: Option<&Path>) -> String {
+pub fn problem_detail(
+    problem: Option<CopyProblem>,
+    book: &Path,
+    id: &BookId,
+    backups: &Path,
+    chosen: Option<&Path>,
+) -> String {
+    // An empty list is normal for a book without backups: no line then.
+    if problem.is_none() {
+        return String::new();
+    }
     let read = |folder: &Path| match std::fs::read_dir(folder) {
         Ok(entries) => format!("ok, {} entries", entries.count()),
         Err(error) => format!(
@@ -588,7 +598,13 @@ mod tests {
         let (book, id) = a_book(&folder, "Book");
         let own = folder.join("Own");
         fs::create_dir_all(&own).expect("made");
-        let text = problem_detail(&book, &id, &own, Some(&folder.join("Gone")));
+        let text = problem_detail(
+            Some(CopyProblem::Other),
+            &book,
+            &id,
+            &own,
+            Some(&folder.join("Gone")),
+        );
         assert!(text.contains(&id.tag()), "{text}");
         assert!(
             text.contains("own folder: read ok, 0 entries, tagged 0"),
@@ -600,5 +616,13 @@ mod tests {
         );
         assert!(text.contains("tagged unreadable"), "{text}");
         assert!(!text.contains("Gone") && !text.contains("Own"), "{text}");
+    }
+
+    #[test]
+    fn there_is_no_detail_when_no_folder_has_a_problem() {
+        let folder = TestFolder::new();
+        let (book, id) = a_book(&folder, "Book");
+        let own = folder.join("Own");
+        assert_eq!(problem_detail(None, &book, &id, &own, None), "");
     }
 }

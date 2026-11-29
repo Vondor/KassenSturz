@@ -292,7 +292,13 @@ pub fn listed(
 /// book's tag, what reading each folder gave (the error's kind and the
 /// system's own error number, or the count of entries) and how many copies
 /// of each sort were found. No path and no name is in it (D-730).
-pub fn problem_detail(book: &Path, id: &BookId, backups: &Path, chosen: Option<&Path>) -> String {
+pub fn problem_detail(
+    problem: Option<CopyProblem>,
+    book: &Path,
+    id: &BookId,
+    backups: &Path,
+    chosen: Option<&Path>,
+) -> String {
     // An empty list is normal for a book without backups: no line then.
     if problem.is_none() {
         return String::new();

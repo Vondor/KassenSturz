@@ -26688,17 +26688,26 @@ msgstr ""
 "zaproponuj podział, jeśli rachunek obejmuje więcej niż jedną kategorię, i "
 "zachowaj istniejące notatki."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:182
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:239
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Choose which built-in buttons appear in the chat, and add your own quick-"
-"prompt buttons. These buttons are kept on this computer only, never in your "
-"book."
-msgstr ""
-"Wybierz, które wbudowane przyciski pojawiają się w czacie, i dodaj własne "
-"przyciski szybkich poleceń. Te przyciski są zapisywane tylko na tym "
-"komputerze, nigdy w Twojej księdze."
+"Switch off an example button to hide it, or delete it to remove it "
+"permanently. You can also add your own chat shortcuts. Your choices are "
+"saved on this computer."
+msgstr "Wyłącz przykładowy przycisk, aby go ukryć, lub usuń go na stałe. Możesz też dodać własne skróty czatu. Twój wybór jest zapisywany na tym komputerze."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:271
+#, kde-format
+msgctxt "@action:button delete a chat shortcut"
+msgid "Delete"
+msgstr "Usuń"
+
+#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:272
+#, kde-format
+msgctxt "@action:button %1 is a chat shortcut name"
+msgid "Delete %1"
+msgstr "Usuń %1"
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:188
 #, kde-format

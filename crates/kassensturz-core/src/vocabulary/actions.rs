@@ -55,6 +55,7 @@ pub const ACTIONS: &[&str] = &[
     "AiChatButtonsSettings_addCustom",
     "AiChatButtonsSettings_addInboxPreset",
     "AiChatButtonsSettings_cancelCustom",
+    "AiChatButtonsSettings_deleteBuiltin",
     "AiChatButtonsSettings_deleteCustom",
     "AiChatButtonsSettings_editCustom",
     "AiChatButtonsSettings_moveDown",

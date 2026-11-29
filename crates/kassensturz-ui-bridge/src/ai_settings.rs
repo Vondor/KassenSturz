@@ -11,7 +11,10 @@
 //! screen, handed over once and never read back to it (D-169, threat T-25).
 //! This module is compiled only in a build with AI (D-039).
 
-use std::path::PathBuf;
+use std::fs::{self, File, OpenOptions};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kassensturz_ai::{
@@ -288,8 +291,7 @@ pub struct Store {
     /// Where the consent seals live (B-252): `None` for the provider keys
     /// of this run ([`with_keys`]), else keys of the store's own (tests).
     keys: Option<Arc<Mutex<ProviderKeys>>>,
-    /// Where the copy of the settings file goes before the look at a
-    /// request is first turned off (D-936): `None` for next to the file,
+    /// Where copies made before a settings format change go: `None` for next to the file,
     /// else this folder (B-435, see [`backup_folder`]).
     backup_folder: Option<PathBuf>,
     /// A key whose writes fail, so a test can reach the paths of a settings
@@ -302,7 +304,10 @@ pub struct Store {
 /// look at a request can be turned off for a provider (D-936).
 pub const SETTINGS_BACKUP_SUFFIX: &str = ".before-request-review-off";
 
-/// Where the Store app puts the copy of D-936: KassenSturz's own folder,
+/// First deletion of a shipped shortcut extends its old show/hide setting.
+pub(crate) const CHAT_BUTTON_BACKUP_SUFFIX: &str = ".before-chat-button-deletion";
+
+/// Where the Store app puts settings backups: KassenSturz's own folder,
 /// `Documents\KassenSturz`, where its other backups are too (D-856).
 /// Windows keeps a file that a packaged app creates in `%LOCALAPPDATA%` in
 /// the package's `LocalCache`, so a copy made "next to" a settings file that
@@ -314,6 +319,36 @@ fn backup_folder() -> Option<PathBuf> {
         return None;
     }
     crate::platform::app_folder()
+}
+
+// Publish only a complete copy, and keep the first one if two app windows
+// race to make it. An interrupted copy never appears under the backup name.
+fn copy_settings_once(from: &Path, to: &Path, copy_name: &str) -> bool {
+    static NEXT_PART: AtomicUsize = AtomicUsize::new(0);
+    let part = to.with_file_name(format!(
+        "{copy_name}.{}.{}.part",
+        std::process::id(),
+        NEXT_PART.fetch_add(1, Ordering::Relaxed),
+    ));
+    let copied = (|| -> io::Result<()> {
+        let mut source = File::open(from)?;
+        let mut target = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&part)?;
+        let write = (|| {
+            target.set_permissions(source.metadata()?.permissions())?;
+            io::copy(&mut source, &mut target)?;
+            target.sync_all()
+        })();
+        drop(target);
+        let published = write.and_then(|()| crate::platform::rename_no_replace(&part, to));
+        if published.is_err() {
+            let _ = fs::remove_file(&part);
+        }
+        published
+    })();
+    copied.is_ok() || to.is_file()
 }
 
 impl Store {
@@ -768,8 +803,19 @@ impl Store {
         {
             return false;
         }
-        self.back_up_settings()
+        self.back_up_settings(SETTINGS_BACKUP_SUFFIX)
             && self.put(kassensturz_ai::REQUEST_REVIEW_OFF_KEY, address.as_str())
+    }
+
+    /// Removes a shipped shortcut after backing up the previous settings format.
+    pub fn remove_builtin_chat_button(&self, word: &str) -> bool {
+        use kassensturz_core::ai_switch::{BuiltinChatButton, DELETED_CHAT_BUTTON};
+        let Some(button) = BuiltinChatButton::from_word(word) else {
+            return false;
+        };
+        crate::ai_chat_buttons::has_builtin_button(&self.settings, word)
+            && self.back_up_settings(CHAT_BUTTON_BACKUP_SUFFIX)
+            && self.put(button.key(), DELETED_CHAT_BUTTON)
     }
 
     /// Removes the kept address of the skip; nothing is written when there
@@ -786,26 +832,29 @@ impl Store {
     /// file as it was before; one already next to the file counts too. A
     /// file that doesn't exist yet needs none; where the file is unknown or
     /// can't be copied, nothing is written.
-    fn back_up_settings(&self) -> bool {
+    fn back_up_settings(&self, suffix: &str) -> bool {
         let Some(path) = self.config.path() else {
             return false;
         };
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             return false;
         };
-        let copy_name = format!("{name}{SETTINGS_BACKUP_SUFFIX}");
+        let copy_name = format!("{name}{suffix}");
         let beside = path.with_file_name(&copy_name);
-        if !path.exists() || beside.exists() {
+        match path.try_exists() {
+            Ok(false) => return true,
+            Err(_) => return false,
+            Ok(true) => {}
+        }
+        if beside.is_file() {
             return true;
         }
         let Some(folder) = &self.backup_folder else {
-            return std::fs::copy(path, &beside).is_ok();
+            return copy_settings_once(path, &beside, &copy_name);
         };
         let copy = folder.join(&copy_name);
-        if copy.exists() {
-            return true;
-        }
-        std::fs::create_dir_all(folder).is_ok() && std::fs::copy(path, &copy).is_ok()
+        copy.is_file()
+            || (fs::create_dir_all(folder).is_ok() && copy_settings_once(path, &copy, &copy_name))
     }
 
     /// The key for a test or a question: the one typed for it, else the one

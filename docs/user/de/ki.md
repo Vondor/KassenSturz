@@ -97,6 +97,10 @@ Die Adressen gängiger Anbieter stehen in der [längeren Anleitung](../CONNECT_A
 
 Wenn Sie schon ein KI-Programm auf Ihrem Computer benutzen, das „MCP“ beherrscht (ein Weg, auf dem KI-Programme andere Programme nach Informationen fragen), kann es KassenSturz nach dem fragen, was es braucht. Dafür sind ein paar Zeilen in den Einstellungen dieses Programms nötig; der Befehl lautet `kassensturz.mcp` bei der Snap-Store-Version, `kassensturz-mcp` bei der Microsoft-Store-Version und `flatpak run --command=kassensturz-mcp io.github.vondor.KassenSturz` beim Flatpak. Die Zeilen für jede Version stehen in der [längeren Anleitung](../CONNECT_AN_AI.md) (Englisch). Zunächst darf es nichts; Sie erlauben das Lesen und, wenn Sie möchten, das Vorbereiten von Änderungen unter **Was die KI darf**. Jede vorbereitete Änderung wartet weiter auf Ihren Klick in KassenSturz.
 
+## Chat-Schaltflächen
+
+Unter **Einstellungen › KI-Anbieter und Datenschutz… › Chat-Schaltflächen** können Sie eine Beispielschaltfläche ausschalten, um sie auszublenden. Mit **Löschen** entfernen Sie sie aus den Einstellungen und aus dem Chat. Sie können alle vier Beispiele löschen und dieselben Fragen weiterhin im Chat eingeben. Ihre eigenen Schaltflächen und deren Reihenfolge bleiben auf diesem Computer gespeichert.
+
 ## Wieder ausschalten
 
 **Einstellungen**, dann **KI-Funktionen** ausschalten. Alles zur KI verschwindet wieder aus KassenSturz, und nichts davon läuft.

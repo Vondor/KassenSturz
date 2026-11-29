@@ -17,6 +17,7 @@
 
 import QtQuick
 import QtQuick.Controls as Controls
+import QtTest
 import org.kde.kirigami as Kirigami
 import io.github.vondor.kassensturz
 
@@ -28,6 +29,12 @@ Kirigami.ApplicationWindow {
     visible: true
     property bool failed: false
     property int step: 0
+
+    TestEvent { id: events }
+
+    function keyClick(key, modifiers) {
+        events.keyClick(key, modifiers ?? Qt.NoModifier, 0);
+    }
 
     function check(ok, what) {
         if (!ok) {
@@ -202,6 +209,22 @@ Kirigami.ApplicationWindow {
                 flick.contentY = flick.contentHeight - flick.height;
                 window.check(flick.atYEnd || flick.contentY > 0, "it can be scrolled to the end");
                 window.check(scroll.Controls.ScrollBar.vertical.size < 1, "a scroll bar is there");
+                flick.contentY = 0;
+                // The keys scroll it too (issue #1489).
+                const body = window.find(shown, "reviewBody");
+                window.check(body !== null && body.activeFocusOnTab, "the text box can take focus with Tab");
+                body.forceActiveFocus();
+                window.check(body.activeFocus, "the text box has focus");
+                window.keyClick(Qt.Key_PageDown);
+                window.check(flick.contentY > 0, "Page Down scrolls: " + flick.contentY);
+                window.keyClick(Qt.Key_End, Qt.ControlModifier);
+                window.check(flick.atYEnd, "Ctrl+End scrolls to the end: " + flick.contentY);
+                window.keyClick(Qt.Key_Up);
+                window.check(!flick.atYEnd, "Up scrolls back a little");
+                window.keyClick(Qt.Key_Home, Qt.ControlModifier);
+                window.check(flick.contentY === 0, "Ctrl+Home scrolls to the top: " + flick.contentY);
+                window.keyClick(Qt.Key_Down);
+                window.check(flick.contentY > 0, "Down scrolls: " + flick.contentY);
                 shown.customFooterActions[1].trigger();
                 break;
             }

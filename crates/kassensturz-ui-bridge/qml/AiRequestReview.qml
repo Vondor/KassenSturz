@@ -68,6 +68,42 @@ Item {
         dialog.close();
     }
 
+    // Scrolls the request box `flick` for a key; true when the key was one
+    // for scrolling. The box can't be scrolled by Shift keys (they select).
+    function scrollBodyByKey(flick: var, key: int, modifiers: int): bool {
+        if (modifiers & Qt.ShiftModifier) {
+            return false;
+        }
+        const line = Kirigami.Units.gridUnit * 1.5;
+        const page = Math.max(line, flick.height - line);
+        const end = Math.max(0, flick.contentHeight - flick.height);
+        let y = flick.contentY;
+        switch (key) {
+        case Qt.Key_Up:
+            y -= line;
+            break;
+        case Qt.Key_Down:
+            y += line;
+            break;
+        case Qt.Key_PageUp:
+            y -= page;
+            break;
+        case Qt.Key_PageDown:
+            y += page;
+            break;
+        case Qt.Key_Home:
+            y = 0;
+            break;
+        case Qt.Key_End:
+            y = end;
+            break;
+        default:
+            return false;
+        }
+        flick.contentY = Math.min(end, Math.max(0, y));
+        return true;
+    }
+
     function leaveOutPhrase() {
         const phrase = leaveOut.text.trim();
         if (phrase === "") {
@@ -212,6 +248,17 @@ Item {
                         font.family: "monospace"
                         text: review.request.body ?? ""
                         Accessible.name: review.i18nContext.i18nc("@label:textbox", "The request that would be sent")
+                        activeFocusOnTab: true
+                        // The text scrolls by keys too (issue #1489): arrows,
+                        // Page Up/Down, Home/End and Ctrl+Home/End. The text
+                        // cursor of a read-only box does not move the view
+                        // under every style, so the keys act on the view.
+                        // Shift keeps selecting and Ctrl+C copying.
+                        Keys.onPressed: event => {
+                            if (review.scrollBodyByKey(bodyScroll.contentItem, event.key, event.modifiers)) {
+                                event.accepted = true;
+                            }
+                        }
                     }
                 }
 

@@ -761,6 +761,7 @@ impl ChatSession {
         // The calls made for this question, and whether the next request
         // is the one that has to answer.
         let mut made: HashSet<(String, String)> = HashSet::new();
+        let mut claimed_during_lookup = false;
         let mut closing = false;
         let mut asked_again = false;
         while round < MAX_ROUNDS {
@@ -928,6 +929,7 @@ impl ChatSession {
                 // reaches the chat panel with its reason, as before.
                 if reply.text.trim().is_empty()
                     && reply.finish == Finish::Done
+                    && !claimed_during_lookup
                     && self.proposed.is_empty()
                     && self.issue.is_none()
                     && self.page.is_none()
@@ -985,6 +987,13 @@ impl ChatSession {
                 if web_addresses > 0 {
                     notes.push(notes::AnswerNote::WebAddressLeftOut);
                 }
+                if claimed_during_lookup
+                    && !turn.prepared
+                    && !turn.no_change_said
+                    && !notes.contains(&AnswerNote::NothingPrepared)
+                {
+                    notes.push(AnswerNote::NothingPrepared);
+                }
                 if self.category_question
                     && quotes_only_whole_totals(
                         &reply.text,
@@ -1014,6 +1023,14 @@ impl ChatSession {
             if closing {
                 // Asked to answer and still calling: nothing more to try.
                 return Err(ChatError::TooManyRounds);
+            }
+            if !reply.calls.is_empty()
+                && reply
+                    .calls
+                    .iter()
+                    .all(|call| call.name != PROPOSE_CHANGES.name && call.name != PROPOSE_VIEW_NAME)
+            {
+                claimed_during_lookup |= notes::claims_preparation(&reply.text);
             }
             self.history
                 .push(Message::assistant(reply.text, reply.calls.clone()));

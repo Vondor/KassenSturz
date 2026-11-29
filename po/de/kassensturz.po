@@ -1949,6 +1949,19 @@ msgstr[1] ""
 "Die KI hat %1 Änderungen für Sie vorbereitet. Es wird nichts geändert, bevor "
 "Sie sie gelesen und bestätigt haben."
 
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:288
+#, kde-format
+msgctxt "@info said by KassenSturz after an unsupported AI claim"
+msgid "No proposal was created. There is nothing to confirm."
+msgstr "Es wurde kein Vorschlag erstellt. Es gibt nichts zu bestätigen."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:292
+#, kde-format
+msgctxt "@action:button repeat the original AI chat request"
+msgid "Retry original request"
+msgstr "Ursprüngliche Anfrage wiederholen"
+
+
 #: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:185
 #, kde-format
 msgctxt "@action:button"

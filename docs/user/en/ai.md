@@ -78,6 +78,8 @@ On the same page, under **What the AI may do**, every permission starts switched
 
 Then choose **Ask AI** at the top of the window and type your question. Press **Shift+Enter** for a new line and **Enter** to send. The question field grows as you type or paste and scrolls when the text becomes too long to fit. A question usually takes 20 to 90 seconds on a computer with a suitable graphics card.
 
+If the AI says a proposal is ready and KassenSturz shows **No proposal was created**, choose **Retry original request** to send the same request again. The usual permissions and privacy checks apply. A proposal you can review appears as a **Read and confirm…** card.
+
 ## Way 2: a provider on the Internet
 
 Some companies run models for you and charge for each use. You get an address and a key from them. In **Settings › AI provider and privacy…** you type the address, paste the key and press **Save**.

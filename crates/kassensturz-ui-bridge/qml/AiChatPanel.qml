@@ -235,7 +235,11 @@ ColumnLayout {
         }
     }
 
+    // Keep the submitted text or the feature's account filter for a retry.
+    property var currentRequest: null
+
     function startOver() {
+        currentRequest = null;
         chat.reset();
         messages.clear();
         logLines.clear();
@@ -253,6 +257,7 @@ ColumnLayout {
             }
             return false;
         }
+        currentRequest = { question: question };
         add({ kind: "question", text: question });
         keyField.text = "";
         return true;
@@ -321,8 +326,20 @@ ColumnLayout {
             }
             return;
         }
+        currentRequest = { feature: feature, accountId: accountId };
         add({ kind: "question", text: featureLabel(feature) });
         keyField.text = "";
+    }
+
+    function retry(request: var) {
+        if (!ai.enabled || !hasProvider || chat.busy || !request) {
+            return;
+        }
+        if (request.feature !== undefined) {
+            askFeature(request.feature, request.accountId);
+        } else {
+            sendQuestion(request.question);
+        }
     }
 
     Component.onCompleted: refresh()
@@ -381,7 +398,11 @@ ColumnLayout {
             }
             if (result.notes !== undefined) {
                 for (let i = 0; i < result.notes.length; i++) {
-                    panel.add({ kind: "note", note: result.notes[i] });
+                    if (result.notes[i] === "nothing-prepared" && panel.currentRequest) {
+                        panel.add({ kind: "missingProposal", request: panel.currentRequest });
+                    } else {
+                        panel.add({ kind: "note", note: result.notes[i] });
+                    }
                 }
             }
             if (result.page !== undefined) {
@@ -581,6 +602,9 @@ ColumnLayout {
                 onBuilderClicked: dataset => panel.statisticBuilderRequested("", "", "", dataset)
                 onChartAddToOverviewClicked: (component, period) => panel.addToOverviewRequested(component, period)
                 onChartHandled: outcome => panel.markChart(message.setId, outcome)
+                retryAvailable: panel.ai.enabled && panel.hasProvider && !panel.chat.busy
+                    && (message.request?.feature === undefined || panel.featureAllowed(message.request.feature))
+                onRetryClicked: request => panel.retry(request)
                 onReviewClicked: setId => panel.reviewChangesClicked(setId)
                 onDiscardClicked: setId => {
                     panel.chat.discard(setId);

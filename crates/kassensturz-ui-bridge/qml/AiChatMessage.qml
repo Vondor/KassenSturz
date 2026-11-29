@@ -38,6 +38,8 @@ ColumnLayout {
     signal reviewClicked(string setId)
     // The user throws the set with this ID away.
     signal discardClicked(string setId)
+    property bool retryAvailable: false
+    signal retryClicked(var request)
     signal settingsClicked()
     // The user wants the chart of a card made in the Statistic Builder.
     signal chartChangeClicked(string title, string component, string period)
@@ -276,6 +278,25 @@ ColumnLayout {
         textFormat: Text.PlainText
         font.italic: true
         text: item.i18nContext.i18nc("@info said by KassenSturz under an AI answer", "No change was prepared. Nothing waits for your review.")
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "chatMissingProposal"
+        Layout.fillWidth: true
+        visible: item.message.kind === "missingProposal"
+        type: Kirigami.MessageType.Warning
+        text: item.i18nContext.i18nc("@info said by KassenSturz after an unsupported AI claim", "No proposal was created. There is nothing to confirm.")
+        actions: [
+            Kirigami.Action {
+                icon.name: "view-refresh"
+                text: item.i18nContext.i18nc("@action:button repeat the original AI chat request", "Retry original request")
+                enabled: item.retryAvailable && !!item.message.request
+                onTriggered: {
+                    ActionLog.taken("AiChatMessage_retryOriginal")
+                    item.retryClicked(item.message.request)
+                }
+            }
+        ]
     }
 
     // A fixed note under an answer that claims something that did not

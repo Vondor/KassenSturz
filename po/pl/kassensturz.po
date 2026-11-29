@@ -1838,6 +1838,19 @@ msgstr[0] "AI przygotowało dla Ciebie %1 zmianę. Nic się nie zmieni, dopóki 
 msgstr[1] "AI przygotowało dla Ciebie %1 zmiany. Nic się nie zmieni, dopóki ich nie przeczytasz i nie potwierdzisz."
 msgstr[2] "AI przygotowało dla Ciebie %1 zmian. Nic się nie zmieni, dopóki ich nie przeczytasz i nie potwierdzisz."
 
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:288
+#, kde-format
+msgctxt "@info said by KassenSturz after an unsupported AI claim"
+msgid "No proposal was created. There is nothing to confirm."
+msgstr "Nie utworzono propozycji. Nie ma nic do zatwierdzenia."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:292
+#, kde-format
+msgctxt "@action:button repeat the original AI chat request"
+msgid "Retry original request"
+msgstr "Ponów pierwotną prośbę"
+
+
 #: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:185
 #, kde-format
 msgctxt "@action:button"

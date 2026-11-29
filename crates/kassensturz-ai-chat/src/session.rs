@@ -327,6 +327,46 @@ pub struct ChartFailed {
     pub dataset: Option<&'static str>,
 }
 
+/// The validator supplies the code and fixed keywords. Keep its dynamic
+/// parameters (such as names and identifiers) out of the user-facing notice.
+struct ProposalFailure {
+    report: ErrorReport,
+    deterministic: bool,
+}
+
+impl From<&ToolError> for ProposalFailure {
+    fn from(error: &ToolError) -> Self {
+        let source = error.model_report();
+        let mut report = ErrorReport::new(source.code);
+        for field in ["argument", "reason"] {
+            if let Some(ErrorParam::Keyword(keyword)) = source.param(field) {
+                report = report.with(field, ErrorParam::Keyword(keyword));
+            }
+        }
+        // Other validation errors can depend on the current book, files,
+        // permissions or another proposal prepared earlier in the turn.
+        let deterministic = matches!(
+            error.kind(),
+            ToolError::BadArgumentWhy {
+                reason: "no-tag-change"
+                    | "hidden-character"
+                    | "line-break"
+                    | "too-long"
+                    | "own-parent",
+                ..
+            } | ToolError::NotShaped { .. }
+                | ToolError::OutOfRange { .. }
+                | ToolError::NotOneOf { .. }
+                | ToolError::UnknownField { .. }
+                | ToolError::TooManyChanges
+        );
+        Self {
+            report,
+            deterministic,
+        }
+    }
+}
+
 /// What the model answered to a question.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answer {
@@ -362,6 +402,8 @@ pub struct Answer {
     /// says in its own words that no change waits, whatever the model
     /// claims (Q-414, D-595).
     pub no_change: bool,
+    /// An app-owned code and fixed keywords explaining a refused proposal.
+    pub change_error: Option<ErrorReport>,
     /// The issue draft the model prepared for this question, the last one
     /// if it made several, for the user to read (D-173, D-228). Nothing is
     /// sent: only the user opens the prefilled page.
@@ -763,6 +805,9 @@ impl ChatSession {
         let mut made: HashSet<(String, String)> = HashSet::new();
         let mut closing = false;
         let mut asked_again = false;
+        let mut change_error = None;
+        // Keep only the immediately preceding proposal's deterministic failure.
+        let mut rejected = None::<(Value, Permissions, String)>;
         while round < MAX_ROUNDS {
             round += 1;
             if round == MAX_ROUNDS && !closing {
@@ -926,7 +971,8 @@ impl ChatSession {
                 // when a server put the whole answer in its thinking field
                 // (M6-B169, D-593). A refusal or a filter (another finish)
                 // reaches the chat panel with its reason, as before.
-                if reply.text.trim().is_empty()
+                if change_error.is_none()
+                    && reply.text.trim().is_empty()
                     && reply.finish == Finish::Done
                     && self.proposed.is_empty()
                     && self.issue.is_none()
@@ -1005,6 +1051,7 @@ impl ChatSession {
                     changes,
                     title_numbers,
                     no_change,
+                    change_error: change_error.filter(|_| no_change),
                     chart_failed: self.chart_failed.take(),
                     issue: self.issue.take(),
                     page: self.page.take(),
@@ -1021,20 +1068,52 @@ impl ChatSession {
             // made it. The same call twice in one reply runs once and both
             // get its result, so it prepares nothing twice (M6-B170, D-593).
             let mut repeated = false;
-            let mut this_reply: Vec<((String, String), String)> = Vec::new();
+            let mut this_reply = Vec::new();
             for call in &reply.calls {
                 let key = (call.name.clone(), call.arguments.clone());
-                if let Some((_, content)) = this_reply.iter().find(|(made, _)| *made == key) {
+                let permissions = self.permissions();
+                let proposal = call.name == PROPOSE_CHANGES.name;
+                let proposal_permissions = proposal.then_some(permissions);
+                let arguments = proposal
+                    .then(|| serde_json::from_str::<Value>(&call.arguments).ok())
+                    .flatten();
+                if let Some((previous, allowed, content)) = &rejected
+                    && *allowed == permissions
+                    && arguments.as_ref() == Some(previous)
+                {
                     self.history
                         .push(Message::tool_result(call.id.clone(), content.clone()));
                     continue;
                 }
-                repeated |= made.contains(&key);
-                let message = self.run_call(book, call, round, today, hooks);
-                this_reply.push((key, message.content.clone()));
+                rejected = None;
+                if let Some((_, _, content)) = this_reply
+                    .iter()
+                    .find(|(made, allowed, _)| *made == key && *allowed == proposal_permissions)
+                {
+                    self.history.push(Message::tool_result(
+                        call.id.clone(),
+                        String::clone(content),
+                    ));
+                    continue;
+                }
+                let (message, failure) =
+                    self.run_call(book, call, permissions, round, today, hooks);
+                if proposal || call.name == PROPOSE_VIEW_NAME {
+                    change_error = failure.as_ref().map(|failure| failure.report.clone());
+                }
+                if proposal && let Some(failure) = failure {
+                    if failure.deterministic
+                        && let Some(arguments) = arguments
+                    {
+                        rejected = Some((arguments, permissions, message.content.clone()));
+                    }
+                } else {
+                    repeated |= made.contains(&key);
+                }
+                this_reply.push((key, proposal_permissions, message.content.clone()));
                 self.history.push(message);
             }
-            made.extend(this_reply.into_iter().map(|(key, _)| key));
+            made.extend(this_reply.into_iter().map(|(key, _, _)| key));
             if !reply.ignored_calls.is_empty() {
                 self.note(
                     LogEntry::NotOffered {
@@ -1066,10 +1145,11 @@ impl ChatSession {
         &mut self,
         book: &Book,
         call: &ToolCall,
+        permissions: Permissions,
         round: usize,
         today: Date,
         hooks: &mut dyn Hooks,
-    ) -> Message {
+    ) -> (Message, Option<ProposalFailure>) {
         self.bill_or_search_activity |= is_bill_or_search_tool(&call.name);
         let views = self
             .proposed
@@ -1082,7 +1162,6 @@ impl ChatSession {
                 )
             })
             .count();
-        let permissions = self.permissions();
         let folders = self.folders();
         let mut view_refused = false;
         let mut images: Vec<ImageAttachment> = Vec::new();
@@ -1202,8 +1281,10 @@ impl ChatSession {
                     }
                 })
         };
+        let mut failure = None;
         if call.name == PROPOSE_CHANGES.name || call.name == PROPOSE_VIEW_NAME {
             self.last_change_refused = outcome.is_err();
+            failure = outcome.as_ref().err().map(ProposalFailure::from);
         }
         let round_note = if self.bill_or_search_activity && is_round_nudge_tool(&call.name) {
             round_budget_note(round)
@@ -1251,11 +1332,12 @@ impl ChatSession {
             },
             hooks,
         );
-        if images.is_empty() {
+        let message = if images.is_empty() {
             Message::tool_result(call.id.clone(), result)
         } else {
             Message::tool_result_with_images(call.id.clone(), result, images)
-        }
+        };
+        (message, failure)
     }
 
     /// The numbers in the titles of the new charts of `set` that the user

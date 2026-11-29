@@ -239,8 +239,9 @@ pub(super) fn tag_transaction(
     }
     let add_new = new_tag_ids(&item, new)?;
     if add.is_empty() && add_new.is_empty() && remove.is_empty() {
-        return Err(ToolError::BadArgument {
+        return Err(ToolError::BadArgumentWhy {
             argument: "add_tag_ids",
+            reason: "no-tag-change",
         });
     }
     if add

@@ -529,6 +529,9 @@ pub(crate) mod engine {
             // The model's last attempt at a change was refused and nothing
             // waits: the chat says so in its own words (D-595).
             fields.push(("noChange", QVariant::from(&true)));
+            if let Some(report) = &answer.change_error {
+                fields.push(("changeError", error_object(&code_text(report))));
+            }
         }
         if !answer.notes.is_empty() {
             // Fixed notes under the answer, by key; the page writes their
@@ -1970,6 +1973,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: None,
             page: None,
@@ -2005,6 +2009,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: None,
             page: None,
@@ -2060,6 +2065,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: None,
             page: None,
@@ -2120,9 +2126,24 @@ mod tests {
         // (D-595).
         answer.chart_failed = None;
         answer.no_change = true;
+        answer.change_error = Some(
+            kassensturz_core::ErrorReport::new("ai-tools.bad-argument")
+                .with(
+                    "argument",
+                    kassensturz_core::ErrorParam::Keyword("add_tag_ids"),
+                )
+                .with(
+                    "reason",
+                    kassensturz_core::ErrorParam::Keyword("no-tag-change"),
+                ),
+        );
         let object = finished_object(&answer, &[], &[]);
-        assert!(keys(&object).contains(&"noChange".to_owned()));
         assert!(flag_of(&object, "noChange"));
+        let error = object_of(&object, "changeError");
+        assert_eq!(keys(&error), ["argument", "code", "reason"]);
+        assert_eq!(text_of(&error, "code"), "ai-tools.bad-argument");
+        assert_eq!(text_of(&error, "argument"), "add_tag_ids");
+        assert_eq!(text_of(&error, "reason"), "no-tag-change");
 
         // Notes under the answer reach QML as a list of keys.
         assert!(!keys(&object).contains(&"notes".to_owned()));
@@ -2156,6 +2177,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: Some(issue.clone()),
             page: None,
@@ -2201,6 +2223,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: None,
             page: Some(page.clone()),
@@ -2247,6 +2270,7 @@ mod tests {
             title_numbers: Vec::new(),
             chart_failed: None,
             no_change: false,
+            change_error: None,
             notes: Vec::new(),
             issue: None,
             page: None,

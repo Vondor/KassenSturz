@@ -1756,6 +1756,44 @@ msgctxt "@label:textbox the details of one line of the log"
 msgid "Details of this line"
 msgstr "Szczegóły tego wiersza"
 
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:284
+#, kde-format
+msgctxt "@info a refused AI proposal"
+msgid ""
+"The AI requested a tag change without saying which tag to add or remove. Ask "
+"it to specify a tag or leave the tag change out."
+msgstr "AI zaproponowała zmianę znacznika bez wskazania, który znacznik dodać lub usunąć. Poproś ją o wskazanie znacznika lub pominięcie tej zmiany."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:286
+#, kde-format
+msgctxt "@info a refused AI proposal"
+msgid ""
+"Your AI settings do not allow this change. Ask for a change that your "
+"settings allow."
+msgstr "Twoje ustawienia AI nie zezwalają na tę zmianę. Poproś o zmianę, na którą zezwalają ustawienia."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:288
+#, kde-format
+msgctxt "@info a refused AI proposal"
+msgid ""
+"The receipt could not be found. Check the selected folder and ask again."
+msgstr "Nie znaleziono rachunku. Sprawdź wybrany katalog i zapytaj ponownie."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:290
+#, kde-format
+msgctxt "@info %1 is a fixed tool field name"
+msgid ""
+"The proposal contains an invalid value for %1. Ask the AI to correct that "
+"field."
+msgstr "Propozycja zawiera nieprawidłową wartość w polu %1. Poproś AI o poprawienie tego pola."
+
+#: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:291
+#, kde-format
+msgctxt "@info %1 is a fixed error code"
+msgid ""
+"KassenSturz could not validate the proposal (%1). Ask the AI to revise it."
+msgstr "KassenSturz nie mógł sprawdzić propozycji (%1). Poproś AI o jej poprawienie."
+
 #: crates/kassensturz-ui-bridge/qml/AiChatMessage.qml:95
 #, kde-format
 msgctxt "@label the answer was written by an AI, not by KassenSturz"

@@ -11,6 +11,9 @@
 
 mod common;
 
+#[path = "bills/rejections.rs"]
+mod rejections;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

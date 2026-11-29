@@ -287,6 +287,49 @@ pub fn listed(
     (found, problem)
 }
 
+/// A line of technical detail about why the list of backups may be empty or
+/// the chosen folder unreadable, for the bug report (RVS1 B5, #1488): the
+/// book's tag, what reading each folder gave (the error's kind and the
+/// system's own error number, or the count of entries) and how many copies
+/// of each sort were found. No path and no name is in it (D-730).
+pub fn problem_detail(book: &Path, id: &BookId, backups: &Path, chosen: Option<&Path>) -> String {
+    let read = |folder: &Path| match std::fs::read_dir(folder) {
+        Ok(entries) => format!("ok, {} entries", entries.count()),
+        Err(error) => format!(
+            "{:?}, os error {}",
+            error.kind(),
+            error
+                .raw_os_error()
+                .map_or_else(|| "none".to_owned(), |code| code.to_string())
+        ),
+    };
+    let found = |folder: &Path| {
+        let count = |result: Result<Vec<kassensturz_store::BackupFile>, _>| {
+            result.map_or_else(|_| "unreadable".to_owned(), |list| list.len().to_string())
+        };
+        format!(
+            "tagged {}, before-move {}, older {}",
+            count(backups_of(id, folder)),
+            count(move_backups_of(id, folder)),
+            count(older_backups_of(book, folder)),
+        )
+    };
+    let mut text = format!(
+        "book {}; own folder: read {}, {}",
+        id.tag(),
+        read(backups),
+        found(backups)
+    );
+    if let Some(folder) = chosen {
+        text = format!(
+            "{text}; chosen folder: read {}, {}",
+            read(folder),
+            found(folder)
+        );
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -537,5 +580,25 @@ mod tests {
             for_b.iter().map(|listed| listed.older).collect::<Vec<_>>(),
             [false, false, true, true]
         );
+    }
+
+    #[test]
+    fn the_detail_says_what_each_folder_gave_and_names_no_path() {
+        let folder = TestFolder::new();
+        let (book, id) = a_book(&folder, "Book");
+        let own = folder.join("Own");
+        fs::create_dir_all(&own).expect("made");
+        let text = problem_detail(&book, &id, &own, Some(&folder.join("Gone")));
+        assert!(text.contains(&id.tag()), "{text}");
+        assert!(
+            text.contains("own folder: read ok, 0 entries, tagged 0"),
+            "{text}"
+        );
+        assert!(
+            text.contains("chosen folder: read NotFound, os error"),
+            "{text}"
+        );
+        assert!(text.contains("tagged unreadable"), "{text}");
+        assert!(!text.contains("Gone") && !text.contains("Own"), "{text}");
     }
 }

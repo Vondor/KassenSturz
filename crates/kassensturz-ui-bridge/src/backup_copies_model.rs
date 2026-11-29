@@ -185,8 +185,10 @@ impl qobject::BackupCopies {
         let (found, problem) =
             backup_copies::listed(&book, &id, &own_backup_folder(), chosen.as_deref());
         // The technical line (RVS1 B5, #1488) only when a folder can't be read.
+        let gap = backup_copies::own_gap(&book, &id, &own_backup_folder(), &found);
         let detail = backup_copies::problem_detail(
             problem,
+            gap,
             &book,
             &id,
             &own_backup_folder(),

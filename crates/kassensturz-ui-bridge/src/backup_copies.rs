@@ -287,20 +287,48 @@ pub fn listed(
     (found, problem)
 }
 
+/// Whether the app's own backup folder holds a file that looks like a copy
+/// of the book at `book` (its tag, or its name as older backups have it) while
+/// `listed` has none from that folder: the list is wrong, not just empty
+/// (RVS1 B5, #1506). Reads names only.
+pub fn own_gap(book: &Path, id: &BookId, backups: &Path, listed: &[Listed]) -> bool {
+    if listed.iter().any(|item| !item.in_chosen) {
+        return false;
+    }
+    let tag = id.tag();
+    let stem = book.file_stem().and_then(|stem| stem.to_str());
+    std::fs::read_dir(backups).is_ok_and(|entries| {
+        entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .any(|name| {
+                name.ends_with(".ksz")
+                    && (name.contains(&format!(" [{tag}] "))
+                        || stem.is_some_and(|stem| {
+                            name.strip_prefix(stem)
+                                .and_then(|rest| rest.strip_prefix(' '))
+                                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+                        }))
+            })
+    })
+}
+
 /// A line of technical detail about why the chosen folder couldn't be read,
-/// empty when `problem` is `None`, for the bug report (RVS1 B5, #1488): the
+/// empty unless `problem` is set or the app's own folder holds copies of
+/// the book that the list lacks ([`own_gap`]), for the bug report (RVS1 B5, #1488): the
 /// book's tag, what reading each folder gave (the error's kind and the
 /// system's own error number, or the count of entries) and how many copies
 /// of each sort were found. No path and no name is in it (D-730).
 pub fn problem_detail(
     problem: Option<CopyProblem>,
+    own_gap: bool,
     book: &Path,
     id: &BookId,
     backups: &Path,
     chosen: Option<&Path>,
 ) -> String {
     // An empty list is normal for a book without backups: no line then.
-    if problem.is_none() {
+    if problem.is_none() && !own_gap {
         return String::new();
     }
     let read = |folder: &Path| match std::fs::read_dir(folder) {
@@ -600,6 +628,7 @@ mod tests {
         fs::create_dir_all(&own).expect("made");
         let text = problem_detail(
             Some(CopyProblem::Other),
+            false,
             &book,
             &id,
             &own,
@@ -623,6 +652,38 @@ mod tests {
         let folder = TestFolder::new();
         let (book, id) = a_book(&folder, "Book");
         let own = folder.join("Own");
-        assert_eq!(problem_detail(None, &book, &id, &own, None), "");
+        assert_eq!(problem_detail(None, false, &book, &id, &own, None), "");
+    }
+
+    #[test]
+    fn a_copy_in_the_own_folder_that_the_list_lacks_is_a_gap() {
+        let folder = TestFolder::new();
+        let (book, id) = a_book(&folder, "Book");
+        let own = folder.join("Own");
+        fs::create_dir_all(&own).expect("made");
+        assert!(!own_gap(&book, &id, &own, &[]), "an empty folder is no gap");
+        let name = "Other [aaaaaaaaaaaa] 2026-01-01 00-00-00 UTC.ksz";
+        fs::write(own.join(name), "x").expect("written");
+        assert!(
+            !own_gap(&book, &id, &own, &[]),
+            "another book's copy is none"
+        );
+        let mine = format!("Household [{}] 2026-01-01 00-00-00 UTC.ksz", id.tag());
+        fs::write(own.join(mine), "x").expect("written");
+        assert!(
+            own_gap(&book, &id, &own, &[]),
+            "this book's copy is missing"
+        );
+        let listed = Listed {
+            path: own.join("x.ksz"),
+            made: Timestamp::from_second(1).expect("a time"),
+            in_chosen: false,
+            older: false,
+        };
+        assert!(!own_gap(&book, &id, &own, &[listed]), "listed, so no gap");
+        let older = folder.join("Own2");
+        fs::create_dir_all(&older).expect("made");
+        fs::write(older.join("Household 2026-01-01 00-00-00 UTC.ksz"), "x").expect("written");
+        assert!(own_gap(&book, &id, &older, &[]), "an older copy by name");
     }
 }

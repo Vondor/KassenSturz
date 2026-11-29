@@ -2282,6 +2282,12 @@ msgctxt "@label:textbox"
 msgid "Your question for the AI"
 msgstr "Ihre Frage an die KI"
 
+#: crates/kassensturz-ui-bridge/qml/AiChatPanel.qml:778
+#, kde-format
+msgctxt "@info keyboard shortcuts for the chat input"
+msgid "Enter sends your question. Shift+Enter adds a new line."
+msgstr "Mit der Eingabetaste senden Sie die Frage. Umschalt+Eingabetaste fügt einen Zeilenumbruch ein."
+
 #: crates/kassensturz-ui-bridge/qml/AiChatPanel.qml:627
 #, kde-format
 msgctxt "@action:button send the question"

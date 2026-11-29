@@ -1137,8 +1137,8 @@ pub(crate) mod engine {
 
     pub(super) fn ask(mut chat: Pin<&mut qobject::AiChat>, question: &str, key: &str) -> QVariant {
         let not_started = || map([("started", QVariant::from(&false))]);
-        let question = question.trim();
-        if chat.busy || question.is_empty() {
+        // Use trimmed text only to reject blank drafts. Keep the submitted line breaks.
+        if chat.busy || question.trim().is_empty() {
             return not_started();
         }
         let store = Store::user();

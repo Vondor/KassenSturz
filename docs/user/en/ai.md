@@ -76,7 +76,7 @@ If you answered **Yes, I have an AI on this computer** at the end of the guided 
 
 On the same page, under **What the AI may do**, every permission starts switched off: the AI reads and changes nothing in your book until you allow it, row by row. Switch on what you are comfortable with. Reading is enough for questions.
 
-Then choose **Ask AI** at the top of the window and type your question. A question usually takes 20 to 90 seconds on a computer with a suitable graphics card.
+Then choose **Ask AI** at the top of the window and type your question. Press **Shift+Enter** for a new line and **Enter** to send. The question field grows as you type or paste and scrolls when the text becomes too long to fit. A question usually takes 20 to 90 seconds on a computer with a suitable graphics card.
 
 ## Way 2: a provider on the Internet
 

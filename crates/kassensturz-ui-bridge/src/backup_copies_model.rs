@@ -87,6 +87,13 @@ pub mod qobject {
         /// couldn't be read, or "".
         #[qinvokable]
         fn backups(self: &BackupCopies) -> QVariant;
+
+        /// The same as `backups()`, as JSON text for `JSON.parse`: on Windows
+        /// the object arrived in QML without its `items` (RVS1 B5, #1506),
+        /// and text always arrives.
+        #[qinvokable]
+        #[cxx_name = "backupsJson"]
+        fn backups_json(self: &BackupCopies) -> QString;
     }
 
     impl cxx_qt::Initialize for BackupCopies {}
@@ -175,32 +182,44 @@ impl qobject::BackupCopies {
     }
 
     fn backups(&self) -> QVariant {
-        let Some(book) = session::path() else {
-            return backups_object(&[], None, "", QtLocale::date_time);
-        };
-        let chosen = backup_copies::chosen(&Settings::user()).map(|chosen| chosen.path);
-        let Some(id) = session::with_book(Book::book_id).flatten() else {
-            return backups_object(&[], None, "", QtLocale::date_time);
-        };
-        let (found, problem) =
-            backup_copies::listed(&book, &id, &own_backup_folder(), chosen.as_deref());
-        // The technical line (RVS1 B5, #1488) only when a folder can't be read.
-        let gap = backup_copies::own_gap(&book, &id, &own_backup_folder(), &found);
-        let detail = backup_copies::problem_detail(
-            problem,
-            gap,
-            &book,
-            &id,
-            &own_backup_folder(),
-            chosen.as_deref(),
-        );
-        backups_object(
+        let (found, problem, detail) = backups_parts();
+        backups_object(&found, problem, &detail, QtLocale::date_time)
+    }
+
+    fn backups_json(&self) -> QString {
+        let (found, problem, detail) = backups_parts();
+        QString::from(backups_json_of(
             &found,
-            problem.map(backup_copies::problem_code),
+            problem,
             &detail,
             QtLocale::date_time,
-        )
+        ))
     }
+}
+
+/// What `backups()` and `backups_json()` hand to QML: the list, the code for
+/// why the chosen folder couldn't be read, and the technical line.
+fn backups_parts() -> (Vec<Listed>, Option<&'static str>, String) {
+    let Some(book) = session::path() else {
+        return (Vec::new(), None, String::new());
+    };
+    let chosen = backup_copies::chosen(&Settings::user()).map(|chosen| chosen.path);
+    let Some(id) = session::with_book(Book::book_id).flatten() else {
+        return (Vec::new(), None, String::new());
+    };
+    let (found, problem) =
+        backup_copies::listed(&book, &id, &own_backup_folder(), chosen.as_deref());
+    // The technical line (RVS1 B5, #1488) only when something is wrong.
+    let gap = backup_copies::own_gap(&book, &id, &own_backup_folder(), &found);
+    let detail = backup_copies::problem_detail(
+        problem,
+        gap,
+        &book,
+        &id,
+        &own_backup_folder(),
+        chosen.as_deref(),
+    );
+    (found, problem.map(backup_copies::problem_code), detail)
 }
 
 /// The app's own backup folder (D-033).
@@ -237,6 +256,26 @@ fn status_object(
             ("code", text(backup_copies::problem_code(problem))),
         ]),
     }
+}
+
+/// `backups_json()`: the same as [`backups_object`], as JSON text.
+fn backups_json_of(
+    found: &[Listed],
+    problem: Option<&str>,
+    detail: &str,
+    date_time: impl Fn(Timestamp) -> String,
+) -> String {
+    serde_json::json!({
+        "items": found.iter().map(|listed| serde_json::json!({
+            "path": listed.path.to_string_lossy(),
+            "when": date_time(listed.made),
+            "inChosen": listed.in_chosen,
+            "older": listed.older,
+        })).collect::<Vec<_>>(),
+        "problem": problem.unwrap_or_default(),
+        "detail": detail,
+    })
+    .to_string()
 }
 
 /// `backups()` as QML reads it.
@@ -342,5 +381,32 @@ mod tests {
         let empty = backups_object(&[], None, "", shown);
         assert!(list_of(&empty, "items").is_empty());
         assert_eq!(text_of(&empty, "problem"), "");
+    }
+
+    #[test]
+    fn the_json_has_the_same_fields_as_the_object() {
+        let found = [Listed {
+            path: PathBuf::from("/data/backups/Household 2026-10-03 09-00-00 UTC.ksz"),
+            made: stamp(1_791_018_000),
+            in_chosen: true,
+            older: false,
+        }];
+        let text = backups_json_of(&found, Some("backup-copy.missing"), "tagged 1", shown);
+        let value: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+        assert_eq!(value["problem"], "backup-copy.missing");
+        assert_eq!(value["detail"], "tagged 1");
+        let items = value["items"].as_array().expect("an array");
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            items[0]["path"],
+            "/data/backups/Household 2026-10-03 09-00-00 UTC.ksz"
+        );
+        assert_eq!(items[0]["when"], "at 1791018000");
+        assert_eq!(items[0]["inChosen"], true);
+        assert_eq!(items[0]["older"], false);
+        let empty: serde_json::Value =
+            serde_json::from_str(&backups_json_of(&[], None, "", shown)).expect("JSON");
+        assert_eq!(empty["items"].as_array().map(Vec::len), Some(0));
+        assert_eq!(empty["problem"], "");
     }
 }

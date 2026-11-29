@@ -20,6 +20,8 @@ FormCard.FormCardPage {
 
     // What copies.backups() returned, read again when the page is shown.
     property var found: ({ items: [], problem: "", detail: "" })
+    // Set when the list couldn't be read from what the bridge returned.
+    property string loadError: ""
     // The backup the user picked, while the dialog asks.
     property var picked: ({})
     // Why the last restore didn't happen, as a code, or "".
@@ -34,7 +36,7 @@ FormCard.FormCardPage {
     readonly property string foundProblem: foundOk && typeof found.problem === "string" ? found.problem : ""
     readonly property string foundDetail: foundOk
         ? (typeof found.detail === "string" ? found.detail : "")
-        : "backups() gave " + typeof found + (found === null ? " null" : "")
+        : (loadError !== "" ? loadError : "backups() gave " + typeof found)
     readonly property var ownItems: foundOk ? found.items.filter(item => !item.older) : []
     readonly property var olderItems: foundOk ? found.items.filter(item => item.older) : []
 
@@ -44,7 +46,15 @@ FormCard.FormCardPage {
 
     function reload() {
         copies.refresh();
-        found = copies.backups();
+        // As text, because the object itself arrived without its `items` on
+        // Windows (RVS1 B5, #1506).
+        try {
+            found = JSON.parse(copies.backupsJson());
+            loadError = "";
+        } catch (error) {
+            found = null;
+            loadError = "backupsJson failed";
+        }
     }
 
     function failureText(code: string): string {

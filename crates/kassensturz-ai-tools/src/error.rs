@@ -278,6 +278,13 @@ pub enum ToolError {
     /// The transaction can't simply get a category: it is a transfer, a
     /// starting balance, or split over several categories.
     NotCategorizable,
+    /// The user locked the transaction, so no change the AI prepares may
+    /// touch it (#1518, D-1018). Named by its ID, so the model can leave it
+    /// out and prepare the rest again.
+    TransactionLocked {
+        /// The locked transaction.
+        transaction: kassensturz_core::TransactionId,
+    },
     /// The transaction can't be edited that way: its amount or account only
     /// when it has two parts in one currency and is no transfer (D-257).
     /// `reason` says why not, so the model can tell the user (M6-B215).
@@ -773,6 +780,10 @@ impl Report for ToolError {
             // counts, never IDs of tags.
             Self::TagNameTaken { .. } => ErrorReport::new("ai-tools.tag-name-taken"),
             Self::NotCategorizable => ErrorReport::new("ai-tools.not-categorizable"),
+            Self::TransactionLocked { transaction } => {
+                ErrorReport::new("ai-tools.transaction-locked")
+                    .with("transaction_id", ErrorParam::Transaction(*transaction))
+            }
             Self::NotEditable { reason } => ErrorReport::new("ai-tools.not-editable")
                 .with("reason", ErrorParam::Keyword(reason)),
             Self::HasBudget {
@@ -943,6 +954,9 @@ mod tests {
                 tag: kassensturz_core::TagId::generate(),
             },
             ToolError::NotCategorizable,
+            ToolError::TransactionLocked {
+                transaction: kassensturz_core::TransactionId::generate(),
+            },
             ToolError::HasBudget {
                 argument: "category_id",
                 place: None,

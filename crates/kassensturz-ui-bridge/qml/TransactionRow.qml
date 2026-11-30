@@ -38,6 +38,10 @@ RowLayout {
     // For an entry not sorted yet that waits for its other side because it
     // fits a monthly move, the move as "from → to"; empty otherwise (D-749).
     property string waitsFor: ""
+    // Whether the user locked it, so no Rule changes it (#1518, D-1018),
+    // and what the lock means, for the symbol's tooltip.
+    property bool locked: false
+    property string lockedHint: ""
     readonly property string waitsText: waitsFor === ""
         ? ""
         : i18nContext.i18nc("@info %1 is a move between two accounts, such as: Checking account → Savings", "Waits for its other side: monthly move %1", waitsFor)
@@ -289,13 +293,23 @@ RowLayout {
         onPicked: key => row.sortRequested(key)
     }
 
-    Controls.Label {
-        textFormat: Text.PlainText
+    RowLayout {
         Layout.fillWidth: true
         Layout.preferredWidth: row.nameWidth
         visible: row.ledger && !row.header && row.showsColumn("category")
-        text: row.whatFor
-        elide: Text.ElideRight
+        spacing: Kirigami.Units.smallSpacing
+
+        Controls.Label {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: row.whatFor
+            elide: Text.ElideRight
+        }
+
+        LockSymbol {
+            visible: row.locked
+            hint: row.lockedHint
+        }
     }
 
     // A payment and a deposit each have their own column, so what went out
@@ -358,6 +372,13 @@ RowLayout {
             : row.balance
         exactText: row.header ? text : row.exactBalance
         font.bold: row.header
+    }
+
+    // A locked entry whose category column is hidden, or a narrow row,
+    // still shows its lock.
+    LockSymbol {
+        visible: row.locked && !row.header && (!row.ledger || !row.showsColumn("category"))
+        hint: row.lockedHint
     }
 
     // The same, as two lines, where there is not room for columns.

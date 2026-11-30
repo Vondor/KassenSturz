@@ -166,6 +166,9 @@ pub struct RegisterRow {
     /// remembered, whose other side hasn't come: the move as "from → to"
     /// (US6.3, D-749, 3.5); empty for every other entry.
     pub waits_for: String,
+    /// Whether the user locked it, so no Rule and no change the AI
+    /// prepares changes it (#1518, D-1018).
+    pub locked: bool,
 }
 
 impl RegisterRow {
@@ -309,6 +312,7 @@ impl Entry {
             delivered: String::new(),
             tags: self.tags.clone(),
             waits_for: String::new(),
+            locked: false,
         }
     }
 }
@@ -768,11 +772,13 @@ fn view_of(
     };
     sort.apply_with(&mut entries, &imported);
     let waiting = waiting_texts(book)?;
+    let locked = book.locked_transactions()?;
     let balance_shown = sort.key == SortKey::Date && columns.shows(Column::Balance);
     let rows = entries
         .iter()
         .map(|entry| {
             let mut row = entry.row(&writer, details.kind);
+            row.locked = locked.contains(&entry.transaction);
             if !balance_shown {
                 row.balance = Shown::default();
                 row.owes = false;
@@ -962,6 +968,7 @@ mod sort_tests {
                 rule: None,
             }],
             waits_for: String::new(),
+            locked: false,
         };
         assert!(row.fits(""));
         assert!(row.fits("  "));
@@ -1006,6 +1013,7 @@ mod sort_tests {
             delivered: delivered.into(),
             tags: Vec::new(),
             waits_for: String::new(),
+            locked: false,
         };
         // The IBAN as the SWIFT registry writes it, in the shown column and
         // (column hidden) in the text kept for searching.

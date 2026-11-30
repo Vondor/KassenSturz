@@ -26,6 +26,9 @@ Kirigami.ScrollablePage {
     // The Rules, which suggest one when the same payee was sorted into the
     // same category by hand several times (M3.11, D-071).
     required property RuleBook rules
+    // The AI switch, for what a lock means while AI is on (#1518, D-1018);
+    // none says it as while AI is off.
+    property AiSwitch ai: null
 
     // The lines were read and a picture with them was drawn.
     signal ready()
@@ -70,6 +73,29 @@ Kirigami.ScrollablePage {
         register.sortBy(key, register.sortKey === key ? !register.descending : false);
     }
 
+    // Kept as a property, not as a child: a child item would become the
+    // page's content.
+    readonly property Loader lockNote: Loader {
+        active: page.ai !== null
+        sourceComponent: AiLockNote {
+            ai: page.ai
+        }
+    }
+
+    // What a lock means (#1518, D-1018), for the lock's tooltip: with AI
+    // on, the AI is named too.
+    readonly property string lockMeaning: {
+        const plain = i18nContext.i18nc("@info what locking a transaction does", "Rules leave this transaction as it is. You can still change it yourself.");
+        return lockNote.item ? lockNote.item.meaning(plain) : plain;
+    }
+    readonly property string lockedHint: i18nContext.i18nc("@info:tooltip %1 says what the lock does", "Locked. %1", lockMeaning)
+
+    // Locks the transaction, or unlocks it, from its quick button; Undo
+    // takes it back.
+    function setLocked(id: string, locked: bool) {
+        rowError.result = register.setLocked(page.accountId, id, locked);
+    }
+
     // Whether the register shows the column with this key.
     function shows(key: string): bool {
         return register.columns.split(",").indexOf(key) >= 0;
@@ -85,6 +111,8 @@ Kirigami.ScrollablePage {
             return i18nContext.i18nc("@item:inmenu a column of the transactions: the IBAN of whom the money came from or went to", "Their IBAN");
         case "purpose":
             return i18nContext.i18nc("@item:inmenu a column of the transactions: what the payment came with (German: Verwendungszweck)", "Purpose");
+        case "quick-actions":
+            return i18nContext.i18nc("@item:inmenu the small buttons at the end of each transaction: remove, lock", "Quick buttons");
         default:
             return i18nContext.i18nc("@item:inmenu a column of the transactions: the day the money counts from or until (German: Wertstellung)", "Value date");
         }
@@ -118,9 +146,13 @@ Kirigami.ScrollablePage {
     // The same room at the end of every row and of the column titles, for the
     // "New" badge and the remove button, so the columns line up whether a row
     // has a badge, a button or neither (B-400).
+    // The lock's and the remove button's room only while the quick buttons
+    // are shown (#1518, D-1018).
     readonly property real trailingWidth: newBadgeMetrics.advanceWidth
-        + Kirigami.Units.smallSpacing * 3
-        + Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.largeSpacing * 2
+        + Kirigami.Units.smallSpacing * 4
+        + (shows("quick-actions")
+            ? (Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.largeSpacing * 2) * 2
+            : 0)
     readonly property string newBadgeText: i18nContext.i18nc("@info a transaction added since the app started", "New")
 
     TextMetrics {
@@ -334,6 +366,15 @@ Kirigami.ScrollablePage {
                 onTriggered: {
                     ActionLog.taken("RegisterPage_columnValueDate")
                     page.register.setColumn(page.accountId, "value-date", !page.shows("value-date"))
+                }
+            }
+            Kirigami.Action {
+                text: page.columnName("quick-actions")
+                checkable: true
+                checked: page.shows("quick-actions")
+                onTriggered: {
+                    ActionLog.taken("RegisterPage_columnQuickActions")
+                    page.register.setColumn(page.accountId, "quick-actions", !page.shows("quick-actions"))
                 }
             }
         }
@@ -570,6 +611,7 @@ Kirigami.ScrollablePage {
             required property string otherPartyIban
             required property string purpose
             required property string valueDate
+            required property bool locked
 
             width: ListView.view.width
             Accessible.name: transaction.Accessible.name
@@ -623,9 +665,11 @@ Kirigami.ScrollablePage {
                     otherPartyIban: delegate.otherPartyIban
                     purpose: delegate.purpose
                     valueDate: delegate.valueDate
+                    locked: delegate.locked
+                    lockedHint: page.lockedHint
                 }
 
-                // The badge and the button share a fixed room at the row's end,
+                // The badge and the buttons share a fixed room at the row's end,
                 // as wide as the one under the column titles (B-400).
                 RowLayout {
                     Layout.preferredWidth: page.trailingWidth
@@ -652,11 +696,34 @@ Kirigami.ScrollablePage {
                         }
                     }
 
+                    // Locks the entry, so no Rule changes it, or unlocks it
+                    // (#1518, D-1018); the transaction page has the same
+                    // switch. Like the remove button, it hides with the quick
+                    // buttons.
+                    Controls.ToolButton {
+                        visible: page.shows("quick-actions") && delegate.kind !== "starting-balance"
+                        icon.name: delegate.locked ? "object-unlocked" : "object-locked"
+                        display: Controls.AbstractButton.IconOnly
+                        text: Plain.plain(delegate.locked
+                            ? page.i18nContext.i18nc("@action:button unlock this transaction", "Unlock")
+                            : page.i18nContext.i18nc("@action:button lock this transaction, so Rules leave it as it is", "Lock"))
+                        Accessible.name: delegate.locked
+                            ? page.i18nContext.i18nc("@action:button %1 is who was paid or who paid, %2 an amount", "Unlock %1, %2", delegate.otherParty, delegate.amount)
+                            : page.i18nContext.i18nc("@action:button %1 is who was paid or who paid, %2 an amount", "Lock %1, %2", delegate.otherParty, delegate.amount)
+                        Controls.ToolTip.text: delegate.locked ? text : page.lockMeaning
+                        Controls.ToolTip.visible: hovered
+                        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        onClicked: {
+                            ActionLog.taken("RegisterPage_lockRow")
+                            page.setLocked(delegate.transactionId, !delegate.locked)
+                        }
+                    }
+
                     // Every row can be removed from the list, and Undo brings it back
                     // instead of a question first (B-394, D-869). One with what a
                     // bank or file delivered still gets the plain warning (D-375).
                     Controls.ToolButton {
-                        visible: delegate.kind !== "starting-balance"
+                        visible: page.shows("quick-actions") && delegate.kind !== "starting-balance"
                         icon.name: "edit-delete"
                         display: Controls.AbstractButton.IconOnly
                         text: page.i18nContext.i18nc("@action:button remove this transaction", "Remove")

@@ -1152,8 +1152,8 @@ impl Book {
 
     /// The transactions `scope` may name, each once: those with two parts,
     /// one of them without a category, all or only the ones it names, or
-    /// those with a part one of the Rules booked, or both for a re-sort. [`Book::plan`] checks each
-    /// one further.
+    /// those with a part one of the Rules booked, or both for a re-sort,
+    /// never one the user locked. [`Book::plan`] checks each one further.
     fn candidates(&self, scope: Scope<'_>) -> Result<Vec<TransactionId>, StoreError> {
         let mut ids = match scope {
             Scope::Uncategorized | Scope::Only(_) | Scope::Resort => {
@@ -1200,6 +1200,10 @@ impl Book {
         if let Scope::Only(only) = scope {
             ids.retain(|id| only.contains(id));
         }
+        // What the user locked no Rule changes, also what a Rule booked
+        // before the lock (D-1018).
+        let locked = self.locked_transactions()?;
+        ids.retain(|id| !locked.contains(id));
         ids.sort_unstable();
         ids.dedup();
         Ok(ids)

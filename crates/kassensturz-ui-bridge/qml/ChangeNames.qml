@@ -136,6 +136,10 @@ QtObject {
             return i18nContext.i18nc("@info a change you made", "Expected a skipped payment again");
         case "book-schedule-occurrence":
             return i18nContext.i18nc("@info a change you made", "Booked a planned payment");
+        case "lock-transaction":
+            return i18nContext.i18nc("@info a change you made", "Locked a transaction");
+        case "unlock-transaction":
+            return i18nContext.i18nc("@info a change you made", "Unlocked a transaction");
         case "link-bank-account":
             return i18nContext.i18nc("@info a change you made", "Linked an account to your bank");
         case "unlink-bank-account":

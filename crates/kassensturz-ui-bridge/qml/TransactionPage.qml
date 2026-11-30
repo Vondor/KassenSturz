@@ -30,6 +30,11 @@ Kirigami.ScrollablePage {
     property string accountId: ""
     // The transaction to change, by ID; empty to add a new one.
     property string transactionId: ""
+    // The AI switch, for what a lock means while AI is on (#1518, D-1018);
+    // none says it as while AI is off.
+    property AiSwitch ai: null
+    // Whether the user locked the transaction, as stored.
+    property bool locked: false
 
     // The "Plan this again…" form, for the smoke test (a dialog is no child
     // item anyone can find).
@@ -92,8 +97,35 @@ Kirigami.ScrollablePage {
         amountExample = register.amountExample(chosenAccount);
     }
 
+    // Kept as a property, not as a child: a child item would become the
+    // page's content.
+    readonly property Loader lockNote: Loader {
+        active: page.ai !== null
+        sourceComponent: AiLockNote {
+            ai: page.ai
+        }
+    }
+
+    // What a lock means (#1518, D-1018): with AI on, the AI is named too.
+    readonly property string lockMeaning: {
+        const plain = i18nContext.i18nc("@info what locking a transaction does", "Rules leave this transaction as it is. You can still change it yourself.");
+        return lockNote.item ? lockNote.item.meaning(plain) : plain;
+    }
+
+    // Locks the transaction, or unlocks it, at once, as its own step that
+    // Undo takes back; what the user typed stays as typed.
+    function setLocked(locked: bool) {
+        const result = register.setLocked(chosenAccount, transactionId, locked);
+        if (result.code !== undefined) {
+            error.result = result;
+            return;
+        }
+        page.locked = locked;
+    }
+
     // Fills the form with the stored transaction.
     function fill() {
+        locked = entry.locked ?? false;
         moneyIn = entry.moneyIn ?? false;
         amountField.text = entry.amount ?? "";
         otherPartyField.text = entry.otherParty ?? "";
@@ -857,6 +889,31 @@ Kirigami.ScrollablePage {
                 font: Kirigami.Theme.smallFont
                 text: page.i18nContext.i18nc("@info", "Removing a link leaves the file where it is. KassenSturz never changes or deletes a bill; it moves one only when you confirm filing it from your inbox.")
             }
+        }
+
+        // The lock (#1518, D-1018): no Rule changes a locked transaction.
+        // The user still can, and the list's quick button does the same.
+        Controls.Switch {
+            id: lockSwitch
+            Kirigami.FormData.label: page.i18nContext.i18nc("@label whether Rules may change this transaction", "Protection:")
+            visible: !page.adding && page.kind !== "starting-balance"
+            text: page.i18nContext.i18nc("@option:check the transaction is locked, so Rules leave it as it is", "Locked")
+            checked: page.locked
+            Accessible.description: page.lockMeaning
+            onToggled: {
+                ActionLog.taken("TransactionPage_lock")
+                page.setLocked(checked);
+                checked = Qt.binding(() => page.locked);
+            }
+        }
+
+        Controls.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            visible: lockSwitch.visible
+            text: page.lockMeaning
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
         }
 
         RowLayout {

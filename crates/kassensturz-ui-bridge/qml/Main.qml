@@ -2378,6 +2378,7 @@ Kirigami.ApplicationWindow {
 
         TransactionPage {
             register: accountRegister
+            ai: aiSwitch
             plans: plannedPayments
             onDone: root.pageStack.pop()
             onCheckAgainstBankClicked: accountId => root.pushPage(bankCheckPage, { accountId: accountId, initialBank: "", initialDate: "" })
@@ -2494,6 +2495,7 @@ Kirigami.ApplicationWindow {
 
         RegisterPage {
             register: accountRegister
+            ai: aiSwitch
             rules: ruleBook
             suggestionsShown: aiSwitch.enabled && aiChat.available && aiSettings.allows("AllowSortTransactions") && !aiSettings.locked("LockCategory")
             onSuggestCategoriesClicked: accountId => {

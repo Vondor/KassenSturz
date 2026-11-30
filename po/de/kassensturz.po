@@ -29115,3 +29115,54 @@ msgstr "Sie können diese Kategorie löschen, wenn sie nirgends verwendet wird. 
 msgctxt "@action:button"
 msgid "Delete category"
 msgstr "Kategorie löschen"
+
+msgctxt "@info what locking a transaction does"
+msgid "Rules and the AI leave this transaction as it is. You can still change it yourself."
+msgstr "Regeln und die KI lassen diese Buchung, wie sie ist. Sie selbst können sie weiterhin ändern."
+
+msgctxt "@info a change you made"
+msgid "Locked a transaction"
+msgstr "Eine Buchung gesperrt"
+
+msgctxt "@info a change you made"
+msgid "Unlocked a transaction"
+msgstr "Eine Buchung entsperrt"
+
+msgctxt "@info what locking a transaction does"
+msgid "Rules leave this transaction as it is. You can still change it yourself."
+msgstr "Regeln lassen diese Buchung, wie sie ist. Sie selbst können sie weiterhin ändern."
+
+#, kde-format
+msgctxt "@info:tooltip %1 says what the lock does"
+msgid "Locked. %1"
+msgstr "Gesperrt. %1"
+
+msgctxt "@item:inmenu the small buttons at the end of each transaction: remove, lock"
+msgid "Quick buttons"
+msgstr "Schnellknöpfe"
+
+msgctxt "@action:button unlock this transaction"
+msgid "Unlock"
+msgstr "Entsperren"
+
+msgctxt "@action:button lock this transaction, so Rules leave it as it is"
+msgid "Lock"
+msgstr "Sperren"
+
+#, kde-format
+msgctxt "@action:button %1 is who was paid or who paid, %2 an amount"
+msgid "Unlock %1, %2"
+msgstr "%1, %2 entsperren"
+
+#, kde-format
+msgctxt "@action:button %1 is who was paid or who paid, %2 an amount"
+msgid "Lock %1, %2"
+msgstr "%1, %2 sperren"
+
+msgctxt "@label whether Rules may change this transaction"
+msgid "Protection:"
+msgstr "Schutz:"
+
+msgctxt "@option:check the transaction is locked, so Rules leave it as it is"
+msgid "Locked"
+msgstr "Gesperrt"

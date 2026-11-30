@@ -10,6 +10,11 @@
 //! choice belongs to one account and to this computer, so it is kept in the
 //! app's settings file (D-112), not in the book: it changes only what is
 //! shown, never what is stored.
+//!
+//! The quick buttons at the end of each row (remove, lock) count as a
+//! column the user can hide too (#1518, D-1018). They are shown unless the
+//! settings say `no-quick-actions`, so a choice of columns kept before they
+//! could be hidden still shows them.
 
 /// One column of the register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,11 +36,19 @@ pub enum Column {
     Purpose,
     /// The day the money counts from or until (German: Wertstellung).
     ValueDate,
+    /// The quick buttons at the end of each row: remove, and lock or
+    /// unlock (D-1018).
+    QuickActions,
 }
+
+/// What the settings file keeps when the user hid the quick buttons
+/// ([`Column::QuickActions`]): a choice kept before they could be hidden
+/// doesn't name them, and still shows them.
+const NO_QUICK_ACTIONS: &str = "no-quick-actions";
 
 impl Column {
     /// Every column, in the order the register lays them out.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Date,
         Self::ValueDate,
         Self::OtherParty,
@@ -44,6 +57,7 @@ impl Column {
         Self::Category,
         Self::Amount,
         Self::Balance,
+        Self::QuickActions,
     ];
 
     /// The key the UI and the settings file know the column by.
@@ -57,6 +71,7 @@ impl Column {
             Self::OtherPartyIban => "other-party-iban",
             Self::Purpose => "purpose",
             Self::ValueDate => "value-date",
+            Self::QuickActions => "quick-actions",
         }
     }
 
@@ -74,7 +89,7 @@ impl Column {
     /// Whether a new user sees the column. These are the columns the
     /// register had before the user could choose.
     pub fn shown_by_default(self) -> bool {
-        self.fixed() || matches!(self, Self::Category | Self::Balance)
+        self.fixed() || matches!(self, Self::Category | Self::Balance | Self::QuickActions)
     }
 
     /// Whether the column shows what a bank or file delivered, which the
@@ -84,7 +99,7 @@ impl Column {
     }
 
     /// The column's bit in [`Columns`].
-    fn bit(self) -> u8 {
+    fn bit(self) -> u16 {
         1 << Self::ALL
             .iter()
             .position(|column| *column == self)
@@ -94,7 +109,7 @@ impl Column {
 
 /// The columns of one account's register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Columns(u8);
+pub struct Columns(u16);
 
 impl Default for Columns {
     fn default() -> Self {
@@ -112,15 +127,19 @@ impl Columns {
     /// wrote it. Nothing kept, or nothing this version knows (e.g. keys of a
     /// newer version), reads as the default columns, and a key that is not
     /// known is skipped, so a broken file never hides the register. The
-    /// fixed columns are shown whatever the text says.
+    /// fixed columns are shown whatever the text says, and the quick
+    /// buttons unless it says [`NO_QUICK_ACTIONS`].
     pub fn read(text: &str) -> Self {
-        let named: Vec<Column> = text
-            .split(',')
-            .filter_map(|key| Column::from_key(key.trim()))
+        let keys: Vec<&str> = text.split(',').map(str::trim).collect();
+        let named: Vec<Column> = keys
+            .iter()
+            .filter_map(|key| Column::from_key(key))
+            .filter(|column| *column != Column::QuickActions)
             .collect();
         if named.is_empty() {
             return Self::default();
         }
+        let quick = !keys.contains(&NO_QUICK_ACTIONS);
         let fixed = Column::ALL
             .into_iter()
             .filter(|column| column.fixed())
@@ -130,17 +149,22 @@ impl Columns {
                 .into_iter()
                 .fold(fixed, |bits, column| bits | column.bit()),
         )
+        .with(Column::QuickActions, quick)
     }
 
     /// The columns as the settings file keeps them: the keys of the shown
-    /// ones, in the register's order, separated by commas.
+    /// ones, in the register's order, separated by commas, and
+    /// [`NO_QUICK_ACTIONS`] when the quick buttons are hidden.
     pub fn text(self) -> String {
-        Column::ALL
+        let mut keys: Vec<&str> = Column::ALL
             .into_iter()
             .filter(|column| self.shows(*column))
             .map(Column::key)
-            .collect::<Vec<_>>()
-            .join(",")
+            .collect();
+        if !self.shows(Column::QuickActions) {
+            keys.push(NO_QUICK_ACTIONS);
+        }
+        keys.join(",")
     }
 
     /// Whether `column` is shown.
@@ -187,7 +211,8 @@ mod tests {
                 Column::OtherParty,
                 Column::Category,
                 Column::Amount,
-                Column::Balance
+                Column::Balance,
+                Column::QuickActions
             ]
         );
         assert!(!Columns::default().needs_import());
@@ -247,9 +272,33 @@ mod tests {
         let bare = Columns::default()
             .with(Column::Category, false)
             .with(Column::Balance, false);
-        assert_eq!(bare.text(), "date,other-party,amount");
+        assert_eq!(bare.text(), "date,other-party,amount,quick-actions");
         assert_eq!(Columns::read(&bare.text()), bare);
         assert_ne!(Columns::read(&bare.text()), Columns::default());
+    }
+
+    #[test]
+    fn a_choice_kept_before_the_quick_buttons_still_shows_them() {
+        // As a KassenSturz before #1518 kept it.
+        let kept = Columns::read("date,other-party,amount,purpose");
+        assert!(kept.shows(Column::QuickActions));
+        assert!(kept.shows(Column::Purpose));
+        assert!(!kept.shows(Column::Category));
+        // Hidden, they stay hidden.
+        let hidden = kept.with(Column::QuickActions, false);
+        assert_eq!(
+            hidden.text(),
+            "date,other-party,purpose,amount,no-quick-actions"
+        );
+        assert_eq!(Columns::read(&hidden.text()), hidden);
+        assert!(!Columns::read(&hidden.text()).shows(Column::QuickActions));
+        // Everything hidden that can be.
+        let bare = Columns::default()
+            .with(Column::Category, false)
+            .with(Column::Balance, false)
+            .with(Column::QuickActions, false);
+        assert_eq!(bare.text(), "date,other-party,amount,no-quick-actions");
+        assert_eq!(Columns::read(&bare.text()), bare);
     }
 
     #[test]

@@ -2188,3 +2188,87 @@ fn a_rule_names_known_tags_only_and_each_once() {
         Err(StoreError::Rule(RuleError::DuplicateTag(_)))
     ));
 }
+
+#[test]
+fn no_rule_changes_a_transaction_the_user_locked() {
+    // Cash from the machine is booked as "Other" by a Rule; one withdrawal
+    // the user knows the purpose of is locked (#1518, D-1018).
+    let Sample {
+        mut book,
+        checking,
+        groceries,
+        ..
+    } = sample();
+    let other = account(&mut book, "Other", AccountKind::Expense, EUR);
+    let mut cash = add(
+        &mut book,
+        "Cash",
+        "Cash machine",
+        Some(BookTo::Category(other)),
+        None,
+    );
+    let known = imported(&mut book, checking, -20_000, 5, "Cash machine Market");
+    let usual = imported(&mut book, checking, -5_000, 6, "Cash machine Station");
+    book.run_rules().expect("run");
+    assert_eq!(other_side(&book, &known, checking), Some(other));
+    // Locked as the Rule booked it, so it still carries the Rule's mark.
+    assert!(
+        book.set_transaction_locked(known.id(), true)
+            .expect("locked")
+    );
+    assert!(book.rule_mark(known.id()).expect("mark").is_some());
+    let locked = book.transaction(known.id()).expect("read");
+    // One without a category yet, locked too.
+    let open = imported(&mut book, checking, -1_000, 7, "Cash machine Park");
+    book.set_transaction_locked(open.id(), true)
+        .expect("locked");
+    let open = book.transaction(open.id()).expect("read");
+
+    // A run leaves the open one alone.
+    let run = book.run_rules().expect("run");
+    assert!(run.changed.is_empty());
+    assert_eq!(book.transaction(open.id()).expect("read"), open);
+
+    // Changing the Rule and booking again moves only the other one.
+    cash.actions.book_to = Some(BookTo::Category(groceries));
+    let run = book.update_rule_and_rebook(&cash).expect("changed");
+    assert_eq!(changed(&run), [(usual.id(), cash.id)]);
+    assert_eq!(book.transaction(known.id()).expect("read"), locked);
+
+    // "Apply all" with "sort again" too.
+    let resort = ApplyRules {
+        rule: None,
+        resort: true,
+    };
+    assert!(
+        changed(&book.preview_apply_rules(resort).expect("preview"))
+            .iter()
+            .all(|(id, _)| *id != known.id() && *id != open.id())
+    );
+    book.apply_rules(resort).expect("applied");
+    assert_eq!(book.transaction(known.id()).expect("read"), locked);
+    assert_eq!(book.transaction(open.id()).expect("read"), open);
+
+    // The user can still change it by hand, and it stays locked.
+    let mut edited = book.transaction(known.id()).expect("read");
+    edited = Transaction::new(
+        edited.id(),
+        edited.booking_date(),
+        Some("Birthday present".into()),
+        edited.splits().to_vec(),
+    )
+    .expect("balanced");
+    book.update_transaction(&edited).expect("edited");
+    assert!(book.transaction_locked(known.id()).expect("read"));
+
+    // Unlocked, the Rules sort the open one; the one whose payee the user
+    // changed by hand stays theirs, as always (D-031).
+    book.set_transaction_locked(known.id(), false)
+        .expect("unlocked");
+    book.set_transaction_locked(open.id(), false)
+        .expect("unlocked");
+    let run = book.apply_rules(resort).expect("applied");
+    assert_eq!(changed(&run), [(open.id(), cash.id)]);
+    assert_eq!(other_side(&book, &open, checking), Some(groceries));
+    assert_eq!(book.transaction(known.id()).expect("read"), edited);
+}

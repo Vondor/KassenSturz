@@ -45,6 +45,7 @@ fn restoring_an_older_backup_keeps_the_backup_of_the_book_as_it_was_reachable() 
     let older = backups.join("Household 2026-09-01 09-00-00 UTC.ksz");
     fs::copy(&any, &older).expect("copied");
     rusqlite::Connection::open(&older)
+        .and_then(|conn| conn.execute_batch(UNDO_LAYOUT_38).map(|()| conn))
         .and_then(|conn| conn.execute_batch("DROP INDEX transaction_tags_by_rule; ALTER TABLE transaction_tags DROP COLUMN rule_id; ALTER TABLE transaction_tags DROP COLUMN by_rule; ALTER TABLE changed_transaction_tags DROP COLUMN rule_id; ALTER TABLE changed_transaction_tags DROP COLUMN by_rule; DROP TABLE rule_tags; DROP TABLE changed_rule_tags; DROP TABLE removed_transaction_tags; DROP TABLE changed_removed_transaction_tags; DROP TABLE parked_ai_rule_marks; DROP TABLE book_identity; PRAGMA user_version = 33;"))
         .expect("made old");
     let id_before = book.book_id().expect("an identity");
@@ -82,3 +83,45 @@ fn restoring_an_older_backup_keeps_the_backup_of_the_book_as_it_was_reachable() 
          identity before {id_before:?}, after {id_after:?}; listed: {listed:#?}"
     );
 }
+
+/// Takes a book of layout 38 back to layout 37: the column of #1518 goes,
+/// and `changes` is rebuilt as layout 33 built it.
+const UNDO_LAYOUT_38: &str = "
+ALTER TABLE transactions DROP COLUMN locked;
+ALTER TABLE changed_transactions DROP COLUMN locked;
+CREATE TABLE new_changes (
+    id BLOB PRIMARY KEY NOT NULL CHECK (length(id) = 16),
+    sequence INTEGER NOT NULL UNIQUE CHECK (sequence > 0),
+    action TEXT NOT NULL CHECK (action IN (
+        'set_rounding_mode', 'use_currency', 'add_account', 'rename_account',
+        'close_account', 'reopen_account', 'add_category', 'rename_category',
+        'move_category', 'add_rate', 'remove_rate', 'add_transaction',
+        'edit_transaction', 'remove_transaction', 'join_transfer',
+        'add_rule', 'edit_rule', 'move_rule', 'remove_rule', 'run_rules',
+        'import_statement', 'correct_starting_balance',
+        'add_institution', 'add_payee', 'add_tag',
+        'link_bank_account', 'unlink_bank_account', 'fetch_statement',
+        'apply_ai_changes', 'remove_category',
+        'add_view', 'edit_view', 'rename_view', 'move_view', 'remove_view',
+        'add_group', 'edit_group', 'move_group', 'remove_group',
+        'set_hidden_categories',
+        'add_budget', 'edit_budget', 'remove_budget',
+        'change_account_type',
+        'rename_tag', 'remove_tag', 'merge_tags',
+        'add_recurring_move', 'remove_recurring_move', 'join_recurring_moves',
+        'join_transfers',
+        'add_schedule', 'edit_schedule', 'remove_schedule', 'pause_schedule',
+        'match_schedules', 'match_schedule_occurrence',
+        'skip_schedule_occurrence', 'unskip_schedule_occurrence',
+        'book_schedule_occurrence'
+    )),
+    made_at TEXT NOT NULL
+        CHECK (made_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'),
+    undone INTEGER NOT NULL CHECK (undone IN (0, 1)),
+    file_name TEXT
+) STRICT;
+INSERT INTO new_changes (id, sequence, action, made_at, undone, file_name)
+    SELECT id, sequence, action, made_at, undone, file_name FROM changes;
+DROP TABLE changes;
+ALTER TABLE new_changes RENAME TO changes;
+";

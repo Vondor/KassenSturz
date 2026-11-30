@@ -70,6 +70,18 @@ ColumnLayout {
             return i18nContext.i18nc("@info", "KassenSturz won't use this address yet: it is on another computer and starts with http://, so what is sent to it travels unencrypted. Anyone on the same network, for example on your Wi-Fi, could read it, your questions and the provider's key included. Use the provider's https:// address. If the provider offers only http:// and runs in a network you trust, you can allow unencrypted connections in the AI settings.");
         case "ai.no-consent":
             if (settings !== null) {
+                // An agreement in the settings whose seal can't be confirmed
+                // says why, as the settings page does (#1490): otherwise a
+                // keychain that can't keep or read it looks like a consent
+                // that was never given, after every restart.
+                const form = settings.load();
+                const day = form.consentUnconfirmedDay ?? "";
+                if (day !== "" && form.consentKeychainUnreadable === true) {
+                    return i18nContext.i18nc("@info in the chat, above the list of what would be sent; %1 is a date", "This provider is on another computer. You agreed on %1, but KassenSturz can't read your password storage right now, so it can't confirm that agreement. Nothing was sent. Make sure the password storage (for example KWallet) is running and unlocked, then restart KassenSturz, or agree again in the AI settings.", day);
+                }
+                if (day !== "") {
+                    return i18nContext.i18nc("@info in the chat, above the list of what would be sent; %1 is a date", "This provider is on another computer. You agreed on %1, but KassenSturz can't confirm that agreement any more: it was kept only until KassenSturz closed, or it wasn't given in KassenSturz. Nothing was sent. To keep an agreement, choose a place under Settings → Advanced → Password storage, check that it is unlocked, and agree again in the AI settings.", day);
+                }
                 return i18nContext.i18nc("@info in the chat, above the list of what would be sent", "This provider is on another computer, and you haven't agreed yet to what KassenSturz sends to it. Nothing was sent. Below is what would be sent; to agree, open the AI settings. Or use a provider on this computer.");
             }
             return i18nContext.i18nc("@info", "This provider is on another computer, and you haven't agreed yet to what KassenSturz sends to it. Nothing was sent. Read what is sent and agree below, or use a provider on this computer.");

@@ -106,15 +106,18 @@ Kirigami.ApplicationWindow {
                 window.check(shown.visible, "the request is shown");
                 window.check(shown.parent === chatHolder.overlay, "in the chat's window");
                 shown.customFooterActions[1].trigger();
-                // And back into the sidebar.
-                review.parent = sidebar;
                 break;
             case 3:
                 window.check(!shown.visible, "closed after Don't send");
+                // And back into the sidebar, once the window has closed (the
+                // panel moves only when the user moves it).
+                review.parent = sidebar;
+                break;
+            case 4:
                 window.check(shown.parent === sidebar.overlay, "back in the sidebar, the review belongs to the main window again");
                 review.show(window.request("second"));
                 break;
-            case 4:
+            case 5:
                 window.check(shown.visible && shown.parent === sidebar.overlay, "the next request shows in the main window");
                 shown.customFooterActions[1].trigger();
                 break;

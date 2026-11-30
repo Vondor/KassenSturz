@@ -68,7 +68,12 @@ FormCard.FormCardPage {
         FormCard.FormButtonDelegate {
             icon.name: "document-open"
             text: page.i18nContext.i18nc("@action:button", "Open another book…")
-            description: page.i18nContext.i18nc("@info", "KassenSturz opens the book you used last. Most households need only one.")
+            // Where the system can only grant folders (in a sandbox), the
+            // chooser asks for the book's folder, not its file (D-733,
+            // issue #1510): say so before it opens.
+            description: page.session.useFolders
+                ? page.i18nContext.i18nc("@info", "You choose the folder your book is in, not the book file. KassenSturz then opens the book there, or asks which one if there are several. Most households need only one book.")
+                : page.i18nContext.i18nc("@info", "KassenSturz opens the book you used last. Most households need only one.")
             onClicked: {
                 ActionLog.taken("SettingsBookPage_openAnotherBook")
                 page.openAnotherClicked()

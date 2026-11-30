@@ -23,7 +23,7 @@ One row in **Settings › Your data**: **"Where your book is kept"**, showing th
 2. A page shows: the folder, the book's name (editable, `.ksz` added), its size, and one plain sentence: "KassenSturz moves your book there. Before that, it keeps a copy of your book as it is now with its backups on this computer, so you can always go back."
 3. **"Move my book"**. A short progress line, then a done page: where the book is now, where the copy before moving is, and **"Move it back"**.
 
-"Start a new book…" and "Start a book from a file…" ask for the folder the same way in the Flatpak (folder chooser, then the name on the app's own page). "Open another book…" in the Flatpak asks for the folder and then lists the books (`.ksz` files) in it; if there is exactly one, it opens at once.
+"Start a new book…" and "Start a book from a file…" ask for the folder the same way in the Flatpak (folder chooser, then the name on the app's own page). "Open another book…" in the Flatpak asks for the folder and then lists the books (`.ksz` files) in it; if there is exactly one, it opens at once. Because the system's chooser then shows folders only, the button's description on Settings › My book and the chooser's title say that the folder is what to pick, not the book file (issue #1510).
 
 Everything else stays as it is. Someone who never touches this row keeps their book in KassenSturz's own folder, exactly as today (progressive disclosure, AGENTS.md §6).
 

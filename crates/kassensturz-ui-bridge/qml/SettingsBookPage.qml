@@ -74,6 +74,7 @@ FormCard.FormCardPage {
             description: page.session.useFolders
                 ? page.i18nContext.i18nc("@info", "You choose the folder your book is in, not the book file. KassenSturz then opens the book there, or asks which one if there are several. Most households need only one book.")
                 : page.i18nContext.i18nc("@info", "KassenSturz opens the book you used last. Most households need only one.")
+            descriptionItem.textFormat: Text.PlainText
             onClicked: {
                 ActionLog.taken("SettingsBookPage_openAnotherBook")
                 page.openAnotherClicked()

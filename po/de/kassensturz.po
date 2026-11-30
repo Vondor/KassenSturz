@@ -25774,6 +25774,16 @@ msgctxt "@info in the chat, above the list of what would be sent"
 msgid "This provider is on another computer, and you haven't agreed yet to what KassenSturz sends to it. Nothing was sent. Below is what would be sent; to agree, open the AI settings. Or use a provider on this computer."
 msgstr "Dieser Anbieter liegt auf einem anderen Computer, und Sie haben dem, was KassenSturz ihm sendet, noch nicht zugestimmt. Es wurde nichts gesendet. Unten steht, was gesendet würde; zustimmen können Sie in den KI-Einstellungen. Oder nutzen Sie einen Anbieter auf diesem Computer."
 
+#, kde-format
+msgctxt "@info in the chat, above the list of what would be sent; %1 is a date"
+msgid "This provider is on another computer. You agreed on %1, but KassenSturz can't read your password storage right now, so it can't confirm that agreement. Nothing was sent. Make sure the password storage (for example KWallet) is running and unlocked, then restart KassenSturz, or agree again in the AI settings."
+msgstr "Dieser Anbieter liegt auf einem anderen Computer. Sie haben am %1 zugestimmt, aber KassenSturz kann Ihren Passwortspeicher gerade nicht lesen und deshalb diese Zustimmung nicht bestätigen. Es wurde nichts gesendet. Prüfen Sie, ob der Passwortspeicher (zum Beispiel KWallet) läuft und entsperrt ist, und starten Sie KassenSturz dann neu, oder stimmen Sie in den KI-Einstellungen erneut zu."
+
+#, kde-format
+msgctxt "@info in the chat, above the list of what would be sent; %1 is a date"
+msgid "This provider is on another computer. You agreed on %1, but KassenSturz can't confirm that agreement any more: it was kept only until KassenSturz closed, or it wasn't given in KassenSturz. Nothing was sent. To keep an agreement, choose a place under Settings → Advanced → Password storage, check that it is unlocked, and agree again in the AI settings."
+msgstr "Dieser Anbieter liegt auf einem anderen Computer. Sie haben am %1 zugestimmt, aber KassenSturz kann diese Zustimmung nicht mehr bestätigen: Sie galt nur, bis KassenSturz geschlossen wurde, oder sie wurde nicht in KassenSturz gegeben. Es wurde nichts gesendet. Damit eine Zustimmung bleibt, wählen Sie unter Einstellungen → Erweitert → Passwortspeicher einen Ort, prüfen Sie, dass er entsperrt ist, und stimmen Sie in den KI-Einstellungen erneut zu."
+
 #: crates/kassensturz-ui-bridge/qml/BookProblemPage.qml:1
 #, kde-format
 msgctxt "@title"

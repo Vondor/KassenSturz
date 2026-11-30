@@ -26753,14 +26753,10 @@ msgstr ""
 "zaproponuj podział, jeśli rachunek obejmuje więcej niż jedną kategorię, i "
 "zachowaj istniejące notatki."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:239
 #, kde-format
 msgctxt "@info"
-msgid ""
-"Switch off an example button to hide it, or delete it to remove it "
-"permanently. You can also add your own chat shortcuts. Your choices are "
-"saved on this computer."
-msgstr "Wyłącz przykładowy przycisk, aby go ukryć, lub usuń go na stałe. Możesz też dodać własne skróty czatu. Twój wybór jest zapisywany na tym komputerze."
+msgid "These buttons appear in the chat and ask a question with one click. Switch a button off to hide it, or delete it. Add your own for questions you ask often. Your choices are saved on this computer."
+msgstr "Te przyciski pojawiają się w czacie i zadają pytanie jednym kliknięciem. Wyłącz przycisk, aby go ukryć, lub usuń go. Dodaj własne do pytań, które często zadajesz. Twoje wybory są zapisywane na tym komputerze."
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:271
 #, kde-format
@@ -26774,37 +26770,15 @@ msgctxt "@action:button %1 is a chat shortcut name"
 msgid "Delete %1"
 msgstr "Usuń %1"
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:188
 #, kde-format
-msgctxt "@title:group"
-msgid "Built-in buttons"
-msgstr "Wbudowane przyciski"
+msgctxt "@info subtitle of a built-in chat button"
+msgid "Example button. Shows in the chat only when the permissions above allow it."
+msgstr "Przykładowy przycisk. Pojawia się w czacie tylko wtedy, gdy pozwalają na to uprawnienia powyżej."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:214
 #, kde-format
 msgctxt "@info"
-msgid ""
-"Built-in buttons only appear in the chat when the permissions above also "
-"allow them."
-msgstr ""
-"Wbudowane przyciski pojawiają się w czacie tylko wtedy, gdy powyższe "
-"uprawnienia również na to pozwalają."
-
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:221
-#, kde-format
-msgctxt "@title:group"
-msgid "Your own buttons"
-msgstr "Twoje własne przyciski"
-
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:230
-#, kde-format
-msgctxt "@info"
-msgid ""
-"No custom buttons yet. Add one for a question you ask often, or for a "
-"template you edit before sending."
-msgstr ""
-"Nie ma jeszcze własnych przycisków. Dodaj przycisk dla często zadawanego "
-"pytania lub dla szablonu, który edytujesz przed wysłaniem."
+msgid "No chat buttons yet."
+msgstr "Brak przycisków czatu."
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:249
 #, kde-format

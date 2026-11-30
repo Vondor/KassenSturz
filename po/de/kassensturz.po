@@ -28860,14 +28860,10 @@ msgstr ""
 "Aufteilung vor, wenn eine Rechnung mehrere Kategorien betrifft, und behalte "
 "vorhandene Notizen bei."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:239
 #, kde-format
 msgctxt "@info"
-msgid ""
-"Switch off an example button to hide it, or delete it to remove it "
-"permanently. You can also add your own chat shortcuts. Your choices are "
-"saved on this computer."
-msgstr "Schalten Sie eine Beispielschaltfläche aus, um sie auszublenden, oder löschen Sie sie dauerhaft. Sie können auch eigene Chat-Schaltflächen hinzufügen. Ihre Auswahl wird auf diesem Computer gespeichert."
+msgid "These buttons appear in the chat and ask a question with one click. Switch a button off to hide it, or delete it. Add your own for questions you ask often. Your choices are saved on this computer."
+msgstr "Diese Schaltflächen erscheinen im Chat und stellen eine Frage mit einem Klick. Schalten Sie eine Schaltfläche aus, um sie auszublenden, oder löschen Sie sie. Fügen Sie eigene für Fragen hinzu, die Sie oft stellen. Ihre Auswahl wird auf diesem Computer gespeichert."
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:271
 #, kde-format
@@ -28881,37 +28877,15 @@ msgctxt "@action:button %1 is a chat shortcut name"
 msgid "Delete %1"
 msgstr "%1 löschen"
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:188
 #, kde-format
-msgctxt "@title:group"
-msgid "Built-in buttons"
-msgstr "Eingebaute Schaltflächen"
+msgctxt "@info subtitle of a built-in chat button"
+msgid "Example button. Shows in the chat only when the permissions above allow it."
+msgstr "Beispielschaltfläche. Erscheint im Chat nur, wenn die Berechtigungen oben es erlauben."
 
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:214
 #, kde-format
 msgctxt "@info"
-msgid ""
-"Built-in buttons only appear in the chat when the permissions above also "
-"allow them."
-msgstr ""
-"Eingebaute Schaltflächen erscheinen im Chat nur, wenn die Berechtigungen "
-"oben sie ebenfalls erlauben."
-
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:221
-#, kde-format
-msgctxt "@title:group"
-msgid "Your own buttons"
-msgstr "Eigene Schaltflächen"
-
-#: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:230
-#, kde-format
-msgctxt "@info"
-msgid ""
-"No custom buttons yet. Add one for a question you ask often, or for a "
-"template you edit before sending."
-msgstr ""
-"Noch keine eigenen Schaltflächen. Fügen Sie eine für eine häufige Frage "
-"hinzu oder für eine Vorlage, die Sie vor dem Absenden bearbeiten."
+msgid "No chat buttons yet."
+msgstr "Noch keine Chat-Schaltflächen."
 
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:249
 #, kde-format

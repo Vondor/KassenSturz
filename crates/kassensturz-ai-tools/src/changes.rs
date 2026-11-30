@@ -1406,6 +1406,11 @@ impl ChangeSet {
         if moves && top_level_rules(book)? != self.rule_order {
             return Err(ChangeError::OutOfDate);
         }
+        // The user locked a transaction of the set since it was prepared
+        // (D-1018): the set is out of date, and nothing of it is applied.
+        if first_locked(book, &self.changes)?.is_some() {
+            return Err(ChangeError::OutOfDate);
+        }
         // A bill is linked to the transaction the user reviewed it with:
         // one changed since, e.g. another amount or payee, may no longer be
         // what the bill is for, so the set is out of date (B-338). Checked
@@ -1740,6 +1745,9 @@ fn propose_with(
             argument: "arguments",
         });
     }
+    if let Some(transaction) = first_locked(book, &changes)? {
+        return Err(ToolError::TransactionLocked { transaction });
+    }
     let mut figures = Figures::new();
     let total = u64::try_from(changes.len()).unwrap_or(u64::MAX);
     figures.add_count(total);
@@ -1760,6 +1768,41 @@ fn propose_with(
         },
         output,
     })
+}
+
+/// The transactions already in the book that `change` changes: the ones a
+/// user's lock keeps it away from (D-1018). Sorting with the Rules is left
+/// out, since the store's own Rule runs skip what is locked, and a bill is
+/// only linked to a transaction, which stays as it is.
+fn changed_transactions(change: &ProposedChange) -> Vec<TransactionId> {
+    match change {
+        ProposedChange::Categorize(change) => vec![change.transaction],
+        ProposedChange::EditTransaction(change) => vec![change.transaction],
+        ProposedChange::DeleteTransaction(change) => vec![change.transaction],
+        ProposedChange::TagTransaction(change) => vec![change.transaction],
+        ProposedChange::SplitTransaction(change) => vec![change.transaction],
+        ProposedChange::JoinTransfer(join) => vec![
+            join.transfer.outgoing.transaction,
+            join.transfer.incoming.transaction,
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// The first transaction of the book the user locked that one of `changes`
+/// would change (#1518, D-1018).
+fn first_locked(
+    book: &Book,
+    changes: &[ProposedChange],
+) -> Result<Option<TransactionId>, StoreError> {
+    let locked = book.locked_transactions()?;
+    if locked.is_empty() {
+        return Ok(None);
+    }
+    Ok(changes
+        .iter()
+        .flat_map(changed_transactions)
+        .find(|id| locked.contains(id)))
 }
 
 /// `error`, or for a model the user doesn't let read what categories spent,

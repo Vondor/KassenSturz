@@ -5,7 +5,7 @@
 //! reading them, an account's register and balance, and converting amounts
 //! for parts in another currency (D-017, D-043, D-067, D-083).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kassensturz_core::{
     Account, AccountId, Attachment, CurrencyCode, Date, DatedRate, DatedRateId, ForeignAmount,
@@ -328,6 +328,63 @@ impl Book {
                 Err(StoreError::UnknownTransaction(id))
             }
         })
+    }
+
+    /// Whether the user locked the transaction with this ID (D-1018).
+    pub fn transaction_locked(&self, id: TransactionId) -> Result<bool, StoreError> {
+        let locked: Option<i64> = self
+            .conn
+            .query_row_cached(
+                "SELECT locked FROM transactions WHERE id = ?1",
+                [id.to_bytes()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match locked {
+            Some(locked) => Ok(locked == 1),
+            None => Err(StoreError::UnknownTransaction(id)),
+        }
+    }
+
+    /// The transactions the user locked (D-1018): no Rule and no change the
+    /// AI prepares changes them.
+    pub fn locked_transactions(&self) -> Result<HashSet<TransactionId>, StoreError> {
+        let mut statement = self
+            .conn
+            .prepare_cached("SELECT id FROM transactions WHERE locked = 1")?;
+        let ids = statement
+            .query_map([], |row| Ok(TransactionId::from_bytes(row.get(0)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids)
+    }
+
+    /// Locks the transaction with this ID, or unlocks it, as one user action
+    /// that one undo takes back (D-1018). A locked transaction is left alone
+    /// by every Rule run and refused in every change the AI prepares; the
+    /// user can still change or remove it by hand. Returns whether anything
+    /// changed: locking a locked transaction again adds nothing to the
+    /// history.
+    pub fn set_transaction_locked(
+        &mut self,
+        id: TransactionId,
+        locked: bool,
+    ) -> Result<bool, StoreError> {
+        if self.transaction_locked(id)? == locked {
+            return Ok(false);
+        }
+        let action = if locked {
+            Action::LockTransaction
+        } else {
+            Action::UnlockTransaction
+        };
+        self.as_one_action(action, |book| {
+            book.conn.execute_cached(
+                "UPDATE transactions SET locked = ?2 WHERE id = ?1",
+                params![id.to_bytes(), i64::from(locked)],
+            )?;
+            Ok::<_, StoreError>(())
+        })?;
+        Ok(true)
     }
 
     /// The transaction with this ID. It's checked again on the way out, so a

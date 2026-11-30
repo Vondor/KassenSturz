@@ -233,6 +233,18 @@ pub mod qobject {
             transaction_id: &QString,
         ) -> QVariant;
 
+        /// Locks the transaction, so no Rule and no change the AI prepares
+        /// changes it, or unlocks it with `locked` false (#1518, D-1018),
+        /// as one step Undo takes back. Returns an empty map, or the error.
+        #[qinvokable]
+        #[cxx_name = "setLocked"]
+        fn set_locked(
+            self: Pin<&mut AccountRegister>,
+            account_id: &QString,
+            transaction_id: &QString,
+            locked: bool,
+        ) -> QVariant;
+
         /// Takes the link `link` off the transaction (D-739), as one step
         /// Undo takes back; the file itself is never touched. Returns an
         /// empty map, or the error's `code`.
@@ -455,7 +467,7 @@ pub mod qobject {
 }
 
 /// The roles a row has, numbered from Qt's first user role.
-const ROLES: [(&str, i32); 17] = [
+const ROLES: [(&str, i32); 18] = [
     ("transactionId", 0x0100),
     ("date", 0x0101),
     ("otherParty", 0x0102),
@@ -473,6 +485,7 @@ const ROLES: [(&str, i32); 17] = [
     ("valueDate", 0x010E),
     ("tags", 0x010F),
     ("waitsFor", 0x0110),
+    ("locked", 0x0111),
 ];
 
 /// The Rust side of [`qobject::AccountRegister`].
@@ -813,6 +826,19 @@ impl qobject::AccountRegister {
         self.finish(result)
     }
 
+    fn set_locked(
+        self: Pin<&mut Self>,
+        account_id: &QString,
+        transaction_id: &QString,
+        locked: bool,
+    ) -> QVariant {
+        let (account_id, transaction_id) = (account_id.to_string(), transaction_id.to_string());
+        let result = change(&account_id, |book| {
+            transaction_entry::set_locked(book, &account_id, &transaction_id, locked)
+        });
+        self.finish(result)
+    }
+
     fn remove_bill(
         self: Pin<&mut Self>,
         account_id: &QString,
@@ -1125,6 +1151,7 @@ impl qobject::AccountRegister {
             Some(("valueDate", _)) => text(&row.value_date),
             Some(("tags", _)) => text(&row.tag_line()),
             Some(("waitsFor", _)) => text(&row.waits_for),
+            Some(("locked", _)) => QVariant::from(&row.locked),
             _ => QVariant::default(),
         }
     }
@@ -1546,6 +1573,7 @@ fn form_object(form: &EntryForm) -> QVariant {
         ("imported", QVariant::from(&form.imported)),
         ("deliveredName", text(&form.delivered_name)),
         ("bills", bills_object(&form.bills)),
+        ("locked", QVariant::from(&form.locked)),
     ])
 }
 
@@ -1798,12 +1826,14 @@ mod tests {
                 missing: true,
                 folder_url: "file:///home/sam/Bills".into(),
             }],
+            locked: true,
         });
         assert_eq!(text_of(&form, "otherParty"), "Corner Grocery");
+        assert!(flag_of(&form, "locked"));
         assert_eq!(text_of(&form, "deliveredName"), "CORNER GROCERY");
         assert_eq!(text_of(&form, "note"), "Bought for the picnic");
         assert!(flag_of(&form, "imported"));
-        assert_eq!(keys(&form).len(), 15);
+        assert_eq!(keys(&form).len(), 16);
         // The bills as TransactionPage.qml reads them (D-739).
         let bills =
             elements(&crate::variant::read_back::object_of(&form, "bills")).expect("a list");

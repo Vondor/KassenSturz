@@ -1393,9 +1393,12 @@ pub(crate) fn search_transactions(
         }),
     }
 
+    // What the user locked, so a model leaves it out of a change set
+    // (D-1018); a lock says nothing about money, so every reader sees it.
+    let locked = book.locked_transactions()?;
     let mut rows = Vec::new();
     for &(date, transaction, part, account) in found.iter().skip(search.offset).take(search.limit) {
-        rows.push(search_row(
+        let mut row = search_row(
             w,
             names,
             (date, transaction, part, account),
@@ -1403,7 +1406,13 @@ pub(crate) fn search_transactions(
             possible.contains(&transaction.id()),
             &tag_names,
             matched_parts.get(&(transaction.id(), part.id)).copied(),
-        )?);
+        )?;
+        if locked.contains(&transaction.id())
+            && let Value::Object(fields) = &mut row
+        {
+            fields.insert("locked".into(), Value::Bool(true));
+        }
+        rows.push(row);
     }
     let shown = rows.len();
     let mut result = json!({

@@ -182,6 +182,8 @@ pub fn action_key(action: Action) -> &'static str {
         Action::SkipScheduleOccurrence => "skip-schedule-occurrence",
         Action::UnskipScheduleOccurrence => "unskip-schedule-occurrence",
         Action::BookScheduleOccurrence => "book-schedule-occurrence",
+        Action::LockTransaction => "lock-transaction",
+        Action::UnlockTransaction => "unlock-transaction",
         Action::RunRules => "run-rules",
         Action::ImportStatement => "import-statement",
         Action::CorrectStartingBalance => "correct-starting-balance",

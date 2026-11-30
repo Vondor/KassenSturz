@@ -3525,3 +3525,69 @@ fn an_amount_the_bank_delivered_is_refused_with_its_reason() {
         refused.params
     );
 }
+
+#[test]
+fn a_transaction_the_user_locked_is_left_out_of_every_change() {
+    // #1518, D-1018: the user locked an entry sorted by hand.
+    let Sample {
+        mut book,
+        food,
+        bought,
+        unsorted,
+        ..
+    } = sample();
+    let today = Date::constant(2026, 11, 30);
+    let categorize = |id: TransactionId| json!({"categorize": [{"transaction_id": id.to_string(), "category_id": food.to_string()}]});
+    // Prepared while it was not locked yet.
+    let before_lock = propose(&book, &categorize(unsorted)).expect("prepared");
+    book.set_transaction_locked(bought, true).expect("locked");
+    book.set_transaction_locked(unsorted, true).expect("locked");
+
+    let refused = propose(&book, &categorize(bought)).map(|_| ());
+    assert_eq!(
+        code(propose(&book, &categorize(bought))),
+        "ai-tools.transaction-locked"
+    );
+    let Err(ToolError::TransactionLocked { transaction }) = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(transaction, bought);
+    let note = json!({"edit_transactions": [{"transaction_id": bought.to_string(), "note": "x"}]});
+    assert_eq!(code(propose(&book, &note)), "ai-tools.transaction-locked");
+    let mixed = json!({
+        "new_categories": [{"key": "gifts", "name": "Gifts"}],
+        "edit_transactions": [{"transaction_id": bought.to_string(), "note": "x"}],
+    });
+    assert_eq!(code(propose(&book, &mixed)), "ai-tools.transaction-locked");
+
+    // A set prepared before the lock is out of date, and changes nothing.
+    let before = book.transaction(unsorted).expect("read");
+    let error = before_lock
+        .changes
+        .apply(&mut book, Confirmed::by_the_user())
+        .expect_err("refused");
+    assert!(matches!(error, ChangeError::OutOfDate), "{error:?}");
+    assert_eq!(book.transaction(unsorted).expect("read"), before);
+
+    // A search says which entries are locked.
+    let found = crate::call(&book, "search_transactions", &json!({}), today).expect("found");
+    let rows = found.value["rows"].as_array().expect("rows");
+    assert!(!rows.is_empty());
+    for row in rows {
+        let id = row["transaction_id"].as_str().expect("an ID");
+        let locked = id == bought.to_string() || id == unsorted.to_string();
+        assert_eq!(row.get("locked") == Some(&json!(true)), locked, "{row}");
+        if !locked {
+            assert!(row.get("locked").is_none());
+        }
+    }
+
+    // Unlocked, it may be changed again.
+    book.set_transaction_locked(unsorted, false)
+        .expect("unlocked");
+    propose(&book, &categorize(unsorted))
+        .expect("prepared")
+        .changes
+        .apply(&mut book, Confirmed::by_the_user())
+        .expect("applied");
+}

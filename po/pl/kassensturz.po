@@ -27008,3 +27008,54 @@ msgstr "Możesz usunąć tę kategorię, jeśli nic jej nie używa. Tę czynnoś
 msgctxt "@action:button"
 msgid "Delete category"
 msgstr "Usuń kategorię"
+
+msgctxt "@info what locking a transaction does"
+msgid "Rules and the AI leave this transaction as it is. You can still change it yourself."
+msgstr "Reguły i AI zostawiają tę transakcję bez zmian. Ty nadal możesz ją zmienić."
+
+msgctxt "@info a change you made"
+msgid "Locked a transaction"
+msgstr "Zablokowano transakcję"
+
+msgctxt "@info a change you made"
+msgid "Unlocked a transaction"
+msgstr "Odblokowano transakcję"
+
+msgctxt "@info what locking a transaction does"
+msgid "Rules leave this transaction as it is. You can still change it yourself."
+msgstr "Reguły zostawiają tę transakcję bez zmian. Ty nadal możesz ją zmienić."
+
+#, kde-format
+msgctxt "@info:tooltip %1 says what the lock does"
+msgid "Locked. %1"
+msgstr "Zablokowana. %1"
+
+msgctxt "@item:inmenu the small buttons at the end of each transaction: remove, lock"
+msgid "Quick buttons"
+msgstr "Szybkie przyciski"
+
+msgctxt "@action:button unlock this transaction"
+msgid "Unlock"
+msgstr "Odblokuj"
+
+msgctxt "@action:button lock this transaction, so Rules leave it as it is"
+msgid "Lock"
+msgstr "Zablokuj"
+
+#, kde-format
+msgctxt "@action:button %1 is who was paid or who paid, %2 an amount"
+msgid "Unlock %1, %2"
+msgstr "Odblokuj %1, %2"
+
+#, kde-format
+msgctxt "@action:button %1 is who was paid or who paid, %2 an amount"
+msgid "Lock %1, %2"
+msgstr "Zablokuj %1, %2"
+
+msgctxt "@label whether Rules may change this transaction"
+msgid "Protection:"
+msgstr "Ochrona:"
+
+msgctxt "@option:check the transaction is locked, so Rules leave it as it is"
+msgid "Locked"
+msgstr "Zablokowana"

@@ -172,11 +172,16 @@ pub enum Action {
     /// Booked an occurrence of a planned payment as a new entry, on the
     /// user's click.
     BookScheduleOccurrence,
+    /// Locked a transaction, so no Rule and no change the AI prepares
+    /// changes it (D-1018).
+    LockTransaction,
+    /// Unlocked a transaction again (D-1018).
+    UnlockTransaction,
 }
 
 impl Action {
     /// Every action, in the order of the list above.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 62] = [
         Self::SetRoundingMode,
         Self::UseCurrency,
         Self::AddAccount,
@@ -237,6 +242,8 @@ impl Action {
         Self::SkipScheduleOccurrence,
         Self::UnskipScheduleOccurrence,
         Self::BookScheduleOccurrence,
+        Self::LockTransaction,
+        Self::UnlockTransaction,
     ];
 }
 
@@ -389,6 +396,7 @@ pub(crate) const RECORDED: [Recorded; 31] = [
             ("currency", "TEXT"),
             ("note", "TEXT"),
             ("entered_on", "TEXT"),
+            ("locked", "INTEGER"),
         ],
     },
     Recorded {
@@ -2021,6 +2029,8 @@ fn action_to_text(action: Action) -> &'static str {
         Action::SkipScheduleOccurrence => "skip_schedule_occurrence",
         Action::UnskipScheduleOccurrence => "unskip_schedule_occurrence",
         Action::BookScheduleOccurrence => "book_schedule_occurrence",
+        Action::LockTransaction => "lock_transaction",
+        Action::UnlockTransaction => "unlock_transaction",
     }
 }
 

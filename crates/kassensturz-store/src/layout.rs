@@ -35,9 +35,9 @@ pub(crate) const APPLICATION_ID: i32 = i32::from_be_bytes(*b"KSZB");
 /// its `changed_` table the same way and converts the rows kept there, so
 /// changes made before the update can still be undone (D-066); so does the
 /// list of recorded tables in `history.rs`.
-pub(crate) const MIGRATIONS: [&str; 14] = [
+pub(crate) const MIGRATIONS: [&str; 15] = [
     LAYOUT_24, LAYOUT_25, LAYOUT_26, LAYOUT_27, LAYOUT_28, LAYOUT_29, LAYOUT_30, LAYOUT_31,
-    LAYOUT_32, LAYOUT_33, LAYOUT_34, LAYOUT_35, LAYOUT_36, LAYOUT_37,
+    LAYOUT_32, LAYOUT_33, LAYOUT_34, LAYOUT_35, LAYOUT_36, LAYOUT_37, LAYOUT_38,
 ];
 
 /// The layout version the first migration creates. Layouts 1 to 23 were the
@@ -1307,6 +1307,65 @@ CREATE TABLE changed_removed_transaction_tags (
 /// version 5 when it is next saved.
 const LAYOUT_37: &str = "";
 
+/// Layout 38 (#1518, D-1018): transactions the user locked.
+///
+/// - `transactions` gets `locked`: 1 if the user locked the transaction,
+///   so no Rule and no change the AI prepares changes it; 0 if not. The
+///   user can still change a locked transaction by hand. Every transaction
+///   a book of layout 37 holds gets 0.
+/// - `changed_transactions` gets the same column, and every row kept there
+///   gets 0 as well, so Undo and Redo of a change made before the update
+///   still work (D-066).
+/// - `changes` is rebuilt, as layouts 27, 30, 31 and 33 did, with the
+///   actions `lock_transaction` and `unlock_transaction` added to its list.
+///   Its rows stay as they were.
+///
+/// Nothing else a book of layout 37 holds changes. `ALTER TABLE` keeps the
+/// triggers of layout 32 on `transactions`.
+const LAYOUT_38: &str = "
+ALTER TABLE transactions
+    ADD COLUMN locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1));
+ALTER TABLE changed_transactions ADD COLUMN locked INTEGER;
+UPDATE changed_transactions SET locked = 0;
+
+CREATE TABLE new_changes (
+    id BLOB PRIMARY KEY NOT NULL CHECK (length(id) = 16),
+    sequence INTEGER NOT NULL UNIQUE CHECK (sequence > 0),
+    action TEXT NOT NULL CHECK (action IN (
+        'set_rounding_mode', 'use_currency', 'add_account', 'rename_account',
+        'close_account', 'reopen_account', 'add_category', 'rename_category',
+        'move_category', 'add_rate', 'remove_rate', 'add_transaction',
+        'edit_transaction', 'remove_transaction', 'join_transfer',
+        'add_rule', 'edit_rule', 'move_rule', 'remove_rule', 'run_rules',
+        'import_statement', 'correct_starting_balance',
+        'add_institution', 'add_payee', 'add_tag',
+        'link_bank_account', 'unlink_bank_account', 'fetch_statement',
+        'apply_ai_changes', 'remove_category',
+        'add_view', 'edit_view', 'rename_view', 'move_view', 'remove_view',
+        'add_group', 'edit_group', 'move_group', 'remove_group',
+        'set_hidden_categories',
+        'add_budget', 'edit_budget', 'remove_budget',
+        'change_account_type',
+        'rename_tag', 'remove_tag', 'merge_tags',
+        'add_recurring_move', 'remove_recurring_move', 'join_recurring_moves',
+        'join_transfers',
+        'add_schedule', 'edit_schedule', 'remove_schedule', 'pause_schedule',
+        'match_schedules', 'match_schedule_occurrence',
+        'skip_schedule_occurrence', 'unskip_schedule_occurrence',
+        'book_schedule_occurrence',
+        'lock_transaction', 'unlock_transaction'
+    )),
+    made_at TEXT NOT NULL
+        CHECK (made_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'),
+    undone INTEGER NOT NULL CHECK (undone IN (0, 1)),
+    file_name TEXT
+) STRICT;
+INSERT INTO new_changes (id, sequence, action, made_at, undone, file_name)
+    SELECT id, sequence, action, made_at, undone, file_name FROM changes;
+DROP TABLE changes;
+ALTER TABLE new_changes RENAME TO changes;
+";
+
 /// Layout 33 (US7, #795 and #725, D-769): planned payments.
 ///
 /// - `schedules`: one row per planned payment (`docs/SCHEDULES.md` 3.1):
@@ -1444,6 +1503,20 @@ INSERT INTO new_changes (id, sequence, action, made_at, undone, file_name)
 DROP TABLE changes;
 ALTER TABLE new_changes RENAME TO changes;
 ";
+
+/// SQL that takes a book of layout 38 back to layout 37, for tests that
+/// make a book as an older KassenSturz left it.
+#[cfg(test)]
+pub(crate) fn undo_layout_38() -> String {
+    let rebuild = &LAYOUT_33[LAYOUT_33
+        .find("CREATE TABLE new_changes")
+        .expect("a rebuild")..];
+    format!(
+        "ALTER TABLE transactions DROP COLUMN locked;
+         ALTER TABLE changed_transactions DROP COLUMN locked;
+         {rebuild}"
+    )
+}
 
 /// Brings a book from layout `from` to the current one, or a new, empty
 /// database (`from` = 0) to a complete book. See [`migrate_with`].
@@ -2504,6 +2577,119 @@ mod tests {
             drop(Book::open(&path, &computer).expect("opened again"));
             assert_eq!(files_in(&computer.backup_folder).len(), 1);
         }
+    }
+
+    #[test]
+    fn layout_38_lets_the_user_lock_a_transaction_and_keeps_the_history_of_earlier_layouts() {
+        // Books of layout 24 (the first Beta's) and 37, each with a payee
+        // change the history recorded, as an older KassenSturz wrote it
+        // (#1518, D-1018).
+        for version in [FIRST_VERSION, 37] {
+            let folder = TempFolder::new();
+            let path = folder.join("Household.ksz");
+            old_book(&path, version);
+            let id = {
+                let conn = Connection::open(&path).expect("book opened");
+                let id: [u8; 16] = conn
+                    .query_row("SELECT id FROM transactions", [], |row| row.get(0))
+                    .expect("the transaction");
+                let change = uuid::Uuid::now_v7().into_bytes();
+                conn.execute(
+                    "INSERT INTO changes (id, sequence, action, made_at, undone)
+                     VALUES (?1, 1, 'edit_transaction', '2026-11-01T10:00:00Z', 0)",
+                    [change],
+                )
+                .expect("change written");
+                conn.execute(
+                    "INSERT INTO changed_transactions
+                         (change_id, side, id, booking_date, payee, currency)
+                     VALUES (?1, 'before', ?2, '2026-10-05', 'Corner shop', 'EUR'),
+                            (?1, 'after', ?2, '2026-10-05', 'Corner Grocery', 'EUR')",
+                    params![change, id],
+                )
+                .expect("rows written");
+                TransactionId::from_bytes(id)
+            };
+
+            let computer = computer(&folder);
+            let mut book = Book::open(&path, &computer).expect("book updated");
+            assert_eq!(
+                pragma(&book.conn, "user_version"),
+                VERSION,
+                "from {version}"
+            );
+            // Updated after a backup, which keeps the old layout.
+            let backups = files_in(&computer.backup_folder);
+            assert_eq!(backups.len(), 1, "from {version}");
+            let backup = Connection::open(&backups[0]).expect("backup opened");
+            assert_eq!(pragma(&backup, "user_version"), version);
+            let columns: i64 = backup
+                .query_row(
+                    "SELECT count(*) FROM pragma_table_info('transactions') WHERE name = 'locked'",
+                    [],
+                    |row| row.get(0),
+                )
+                .expect("columns read");
+            assert_eq!(columns, 0, "from {version}");
+            drop(backup);
+
+            // Nothing is locked, and the change made before the update is
+            // undone and made again.
+            assert!(book.locked_transactions().expect("read").is_empty());
+            assert!(!book.transaction_locked(id).expect("read"));
+            book.undo().expect("undone");
+            assert_eq!(
+                book.transaction(id).expect("read").payee(),
+                Some("Corner shop")
+            );
+            assert!(!book.transaction_locked(id).expect("read"));
+            book.redo().expect("made again");
+            assert_eq!(
+                book.transaction(id).expect("read").payee(),
+                Some("Corner Grocery")
+            );
+
+            // Locking is one action of the history, which Undo takes back.
+            assert!(book.set_transaction_locked(id, true).expect("locked"));
+            assert!(book.transaction_locked(id).expect("read"));
+            assert_eq!(
+                book.history().expect("history")[0].action,
+                crate::Action::LockTransaction
+            );
+            assert!(!book.set_transaction_locked(id, true).expect("no change"));
+            book.undo().expect("undone");
+            assert!(!book.transaction_locked(id).expect("read"));
+            book.redo().expect("made again");
+            assert_eq!(
+                book.locked_transactions().expect("read"),
+                std::collections::HashSet::from([id])
+            );
+            drop(book);
+            // Opened again: still locked, and no second backup.
+            let book = Book::open(&path, &computer).expect("opened again");
+            assert!(book.transaction_locked(id).expect("read"));
+            drop(book);
+            assert_eq!(files_in(&computer.backup_folder).len(), 1);
+        }
+    }
+
+    #[test]
+    fn layout_38_refuses_a_lock_that_is_neither_0_nor_1() {
+        let mut conn = Connection::open_in_memory().expect("database");
+        migrate_with(&mut conn, &MIGRATIONS, FIRST_VERSION, 0).expect("current layout");
+        conn.execute_batch("INSERT INTO currencies (code, minor_digits) VALUES ('EUR', 2);")
+            .expect("currency");
+        let write = |locked: i64| {
+            conn.execute(
+                "INSERT INTO transactions (id, booking_date, currency, locked)
+                 VALUES (?1, '2026-10-05', 'EUR', ?2)",
+                params![TransactionId::generate().to_bytes(), locked],
+            )
+        };
+        write(1).expect("locked");
+        write(0).expect("not locked");
+        assert!(write(2).is_err());
+        assert!(write(-1).is_err());
     }
 
     #[test]

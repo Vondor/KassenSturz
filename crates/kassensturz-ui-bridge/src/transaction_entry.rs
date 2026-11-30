@@ -128,6 +128,9 @@ pub struct EntryForm {
     /// The bills and other documents linked to it, in their order
     /// (D-132, D-739). Shown with AI off too: the links are the user's.
     pub bills: Vec<BillText>,
+    /// Whether the user locked it, so no Rule and no change the AI
+    /// prepares changes it (#1518, D-1018).
+    pub locked: bool,
 }
 
 /// A document linked to a transaction, as the page shows it (D-739).
@@ -478,6 +481,7 @@ pub fn details(
         imported: own.iter().any(|split| split.imported.is_some()),
         delivered_name,
         bills: bill_texts(&transaction),
+        locked: book.transaction_locked(transaction.id())?,
     })
 }
 
@@ -593,6 +597,20 @@ pub fn remove(book: &mut Book, account: &str, id: &str) -> Result<(), EntryError
     let account = find_account(book, account)?;
     let transaction = find_transaction(book, account.id, id)?;
     book.remove_transaction(transaction.id())?;
+    Ok(())
+}
+
+/// Locks the transaction `id`, seen from `account`, or unlocks it (#1518,
+/// D-1018): as one step Undo takes back, or nothing if it already is.
+pub fn set_locked(
+    book: &mut Book,
+    account: &str,
+    id: &str,
+    locked: bool,
+) -> Result<(), EntryError> {
+    let account = find_account(book, account)?;
+    let transaction = find_transaction(book, account.id, id)?;
+    book.set_transaction_locked(transaction.id(), locked)?;
     Ok(())
 }
 
@@ -1132,6 +1150,56 @@ mod tests {
     }
 
     #[test]
+    fn locks_a_transaction_and_unlocks_it_with_undo() {
+        // #1518, D-1018: the page's switch and the list's quick button.
+        let (mut book, checking) = book_with_checking();
+        let groceries = category_id(&book, "Food › Groceries");
+        add(
+            &mut book,
+            &paid(&checking, "53,20", "Corner Grocery", &groceries),
+            &TestLocale,
+        )
+        .expect("added");
+        let id = transaction_at(&book, &checking, true);
+        let locked_row = |book: &Book, account: &str| {
+            let account = find_account(book, account).expect("account").id;
+            register_view(book, account, Sort::default(), &TestLocale)
+                .expect("register")
+                .rows[0]
+                .locked
+        };
+        assert!(
+            !details(&book, &checking, &id, &TestLocale)
+                .expect("details")
+                .locked
+        );
+        assert!(!locked_row(&book, &checking));
+
+        set_locked(&mut book, &checking, &id, true).expect("locked");
+        assert!(
+            details(&book, &checking, &id, &TestLocale)
+                .expect("details")
+                .locked
+        );
+        assert!(locked_row(&book, &checking));
+        // Locked again: nothing more to undo.
+        let history = book.history().expect("history").len();
+        set_locked(&mut book, &checking, &id, true).expect("still locked");
+        assert_eq!(book.history().expect("history").len(), history);
+
+        book.undo().expect("undone");
+        assert!(
+            !details(&book, &checking, &id, &TestLocale)
+                .expect("details")
+                .locked
+        );
+        book.redo().expect("made again");
+        set_locked(&mut book, &checking, &id, false).expect("unlocked");
+        assert!(!locked_row(&book, &checking));
+        assert!(set_locked(&mut book, &checking, "no such entry", true).is_err());
+    }
+
+    #[test]
     fn changes_a_transaction_and_keeps_its_parts() {
         let (mut book, checking) = book_with_checking();
         let groceries = category_id(&book, "Food › Groceries");
@@ -1174,6 +1242,7 @@ mod tests {
                 tags: Vec::new(),
                 part_tags: Vec::new(),
                 bills: Vec::new(),
+                locked: false,
             }
         );
         // Saving the form unchanged reads the amount it wrote.

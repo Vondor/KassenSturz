@@ -210,6 +210,8 @@ fn action_text(action: Action) -> &'static str {
         Action::SkipScheduleOccurrence => "skipped a planned payment",
         Action::UnskipScheduleOccurrence => "expected a skipped payment again",
         Action::BookScheduleOccurrence => "booked a planned payment",
+        Action::LockTransaction => "locked a transaction",
+        Action::UnlockTransaction => "unlocked a transaction",
         Action::RunRules => "ran the Rules",
         Action::ImportStatement => "imported a statement",
         Action::CorrectStartingBalance => "corrected a starting balance",

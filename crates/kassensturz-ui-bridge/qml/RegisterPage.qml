@@ -704,9 +704,9 @@ Kirigami.ScrollablePage {
                         visible: page.shows("quick-actions") && delegate.kind !== "starting-balance"
                         icon.name: delegate.locked ? "object-unlocked" : "object-locked"
                         display: Controls.AbstractButton.IconOnly
-                        text: delegate.locked
+                        text: Plain.plain(delegate.locked
                             ? page.i18nContext.i18nc("@action:button unlock this transaction", "Unlock")
-                            : page.i18nContext.i18nc("@action:button lock this transaction, so Rules leave it as it is", "Lock")
+                            : page.i18nContext.i18nc("@action:button lock this transaction, so Rules leave it as it is", "Lock"))
                         Accessible.name: delegate.locked
                             ? page.i18nContext.i18nc("@action:button %1 is who was paid or who paid, %2 an amount", "Unlock %1, %2", delegate.otherParty, delegate.amount)
                             : page.i18nContext.i18nc("@action:button %1 is who was paid or who paid, %2 an amount", "Lock %1, %2", delegate.otherParty, delegate.amount)

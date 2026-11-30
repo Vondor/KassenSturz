@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Per-computer configuration for built-in and custom quick-prompt buttons in
-// the AI chat panel (US11.3, #1452, D-1013). Kept in `kassensturzrc` (`[AI]`),
+// one list, for the AI chat panel (US11.3, #1452, D-1013). Kept in `kassensturzrc` (`[AI]`),
 // never in the book (D-892), and hidden while AI is off (D-013).
 
 import QtQuick
@@ -232,18 +232,22 @@ ColumnLayout {
         }
     }
 
+    // One list for the built-in examples and the user's own buttons (#1515):
+    // once the examples are deleted, nothing is left that talks about them.
     Controls.Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: root.i18nContext.i18nc("@info", "Switch off an example button to hide it, or delete it to remove it permanently. You can also add your own chat shortcuts. Your choices are saved on this computer.")
+        text: root.i18nContext.i18nc("@info", "These buttons appear in the chat and ask a question with one click. Switch a button off to hide it, or delete it. Add your own for questions you ask often. Your choices are saved on this computer.")
     }
 
-    Kirigami.Heading {
-        visible: root.remainingBuiltins.length > 0
-        level: 3
+    Controls.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: root.i18nContext.i18nc("@title:group", "Built-in buttons")
+        font.italic: true
+        visible: root.remainingBuiltins.length === 0 && root.customButtons.length === 0
+        text: root.i18nContext.i18nc("@info", "No chat buttons yet.")
     }
 
     Repeater {
@@ -253,14 +257,38 @@ ColumnLayout {
             id: builtinRow
             required property var modelData
 
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
             Controls.Switch {
-                Layout.fillWidth: true
                 objectName: "builtinButtonSwitch_" + builtinRow.modelData.word
-                text: Plain.plain(builtinRow.modelData.label)
                 checked: root.builtinStates[builtinRow.modelData.word] === true
+                Accessible.name: Plain.plain(root.i18nContext.i18nc("@option:check %1 is a custom button label", "Show button \"%1\" in the chat", builtinRow.modelData.label))
                 onToggled: {
                     ActionLog.taken("AiChatButtonsSettings_toggleBuiltin")
                     root.toggleBuiltinButton(builtinRow.modelData.word, checked)
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    font.bold: true
+                    textFormat: Text.PlainText
+                    text: Plain.plain(builtinRow.modelData.label)
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.8
+                    textFormat: Text.PlainText
+                    text: root.i18nContext.i18nc("@info subtitle of a built-in chat button", "Example button. Shows in the chat only when the permissions above allow it.")
                 }
             }
 
@@ -276,31 +304,6 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    Controls.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font: Kirigami.Theme.smallFont
-        visible: root.remainingBuiltins.length > 0
-        text: root.i18nContext.i18nc("@info", "Built-in buttons only appear in the chat when the permissions above also allow them.")
-    }
-
-    Kirigami.Heading {
-        Layout.topMargin: Kirigami.Units.smallSpacing
-        level: 3
-        textFormat: Text.PlainText
-        text: root.i18nContext.i18nc("@title:group", "Your own buttons")
-    }
-
-    Controls.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.italic: true
-        visible: root.customButtons.length === 0
-        text: root.i18nContext.i18nc("@info", "No custom buttons yet. Add one for a question you ask often, or for a template you edit before sending.")
     }
 
     Repeater {

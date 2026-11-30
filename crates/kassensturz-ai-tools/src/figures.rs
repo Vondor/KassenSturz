@@ -120,6 +120,10 @@ pub enum LabelKind {
     BudgetSpent,
     /// What a budget has left in its current period.
     BudgetLeft,
+    /// An amount a function gave from the book that has no closer label,
+    /// such as a transaction's amount or what entries after today add for
+    /// all accounts together (#1513): it still says it is from the book.
+    FromBook,
 }
 
 impl LabelKind {
@@ -138,6 +142,7 @@ impl LabelKind {
             Self::BudgetAvailable => "budget-available",
             Self::BudgetSpent => "budget-spent",
             Self::BudgetLeft => "budget-left",
+            Self::FromBook => "from-book",
         }
     }
 }
@@ -164,6 +169,10 @@ pub struct Figures {
     labels: HashMap<Exact, Vec<FigureLabel>>,
     /// Their values, without the sign.
     values: HashSet<Exact>,
+    /// The values of amounts that functions gave, without the sign: these
+    /// get [`LabelKind::FromBook`] when nothing names them more closely
+    /// (#1513). Counts and numbers in texts are not here.
+    amounts: HashSet<Exact>,
     /// Their values with whether they are below zero. Zero, counts and
     /// numbers in texts are here with both signs.
     signed: HashSet<(Exact, bool)>,
@@ -208,6 +217,12 @@ impl Figures {
     /// `amount`, in a currency with `minor_digits` decimal places.
     pub fn add_money(&mut self, amount: Money, minor_digits: u8) {
         self.add_decimal(amount.minor_units(), minor_digits);
+        if amount.minor_units() != 0 {
+            self.amounts.insert(Exact::new(
+                u128::from(amount.minor_units().unsigned_abs()),
+                minor_digits,
+            ));
+        }
     }
 
     /// The number `units` × 10^−`scale` with its sign, e.g. a percent
@@ -273,6 +288,7 @@ impl Figures {
     /// Adds the figures of `other`, e.g. of the next result in a chat.
     pub fn extend(&mut self, other: &Self) {
         self.values.extend(other.values.iter().copied());
+        self.amounts.extend(other.amounts.iter().copied());
         self.signed.extend(other.signed.iter().copied());
         self.written.extend(other.written.iter().cloned());
         for (value, labels) in &other.labels {
@@ -350,10 +366,12 @@ pub fn check_numbers(answer: &str, known: &Figures) -> Vec<Unverified> {
 }
 
 /// What each number in `answer` that came from code is in the book, in the
-/// order they appear, each number once (D-952). Numbers that are not among
-/// `known` ([`check_numbers`] names those), counts, dates and numbers with
-/// no label are left out. A label says what the figure is; it never decides
-/// whether a figure passes.
+/// order they appear, each number once (D-952). An amount from a function
+/// that nothing names more closely says it is from the book
+/// ([`LabelKind::FromBook`], #1513). Numbers that are not among `known`
+/// ([`check_numbers`] names those), counts, dates and numbers from texts
+/// are left out. A label says what the figure is; it never decides whether
+/// a figure passes.
 pub fn label_numbers(answer: &str, known: &Figures) -> Vec<Labelled> {
     let numbers = numbers(answer);
     let named: HashSet<Exact> = numbers
@@ -373,6 +391,19 @@ pub fn label_numbers(answer: &str, known: &Figures) -> Vec<Labelled> {
                     labels.push(label.clone());
                 }
             }
+        }
+        if labels.is_empty()
+            && number
+                .values
+                .iter()
+                .any(|value| known.amounts.contains(value))
+        {
+            labels.push(FigureLabel {
+                kind: LabelKind::FromBook,
+                name: String::new(),
+                from: String::new(),
+                to: String::new(),
+            });
         }
         if !labels.is_empty() {
             out.push(Labelled {
@@ -439,7 +470,9 @@ static NOT_FIGURES: LazyLock<Regex> = LazyLock::new(|| {
         r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b".to_owned(),
         // 25.10.2026, 10/25/2026, 25-10-26, 25.10.
         r"\b\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})\b".to_owned(),
-        r"\b\d{1,2}\.\d{1,2}\.(?:\s|$)".to_owned(),
+        // Only a real day and month: "spending 90.76." at the end of a
+        // sentence is an amount, which went unchecked as a date (#1513).
+        r"\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:\s|$)".to_owned(),
         // 14:30, 14:30:05
         r"\b\d{1,2}:\d{2}(?::\d{2})?\b".to_owned(),
         // The 1. or 2) that numbers a line of a list
@@ -650,6 +683,83 @@ mod tests {
             .into_iter()
             .map(|number| number.text)
             .collect()
+    }
+
+    fn kinds(answer: &str, known: &Figures) -> Vec<(String, Vec<LabelKind>)> {
+        label_numbers(answer, known)
+            .into_iter()
+            .map(|number| {
+                (
+                    number.text,
+                    number.labels.iter().map(|label| label.kind).collect(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_amount_with_no_closer_label_says_it_is_from_the_book() {
+        // #1513: 90.76 came from a function but had no label, so the
+        // answer's list left it out and it looked unchecked.
+        let mut figures = known(&[-9076]);
+        figures.label_money(
+            eur(-9506),
+            2,
+            FigureLabel {
+                kind: LabelKind::AccountBalance,
+                name: "Checking".to_owned(),
+                from: "2026-11-30".to_owned(),
+                to: "2026-11-30".to_owned(),
+            },
+        );
+        figures.add_money(eur(-9506), 2);
+        assert_eq!(
+            kinds("Balance -95.06, spending 90.76.", &figures),
+            [
+                ("95.06".to_owned(), vec![LabelKind::AccountBalance]),
+                ("90.76".to_owned(), vec![LabelKind::FromBook]),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_amount_at_the_end_of_a_sentence_is_not_a_date() {
+        // #1513: "was 90.76." read as the date "25.10." reads, so it was
+        // neither checked nor labelled, even when made up.
+        assert_eq!(
+            flagged("Your spending in November 2026 was 90.76.", &known(&[])),
+            ["90.76"]
+        );
+        assert_eq!(flagged("It was 12.50.", &known(&[])), ["12.50"]);
+        assert_eq!(
+            kinds("Your spending was 90.76.", &known(&[-9076])),
+            [("90.76".to_owned(), vec![LabelKind::FromBook])]
+        );
+        // A real day and month still reads as a date.
+        assert!(flagged("Paid on 25.10. and on 1.12.", &known(&[])).is_empty());
+    }
+
+    #[test]
+    fn only_amounts_get_the_label_from_the_book() {
+        let mut figures = Figures::new();
+        figures.add_count(12);
+        figures.add_text("Shop 24");
+        figures.add_money(eur(0), 2);
+        // Counts, numbers in texts and zero pass but say nothing.
+        assert!(flagged("12 entries at Shop 24, 0.00 left.", &figures).is_empty());
+        assert!(kinds("12 entries at Shop 24, 0.00 left.", &figures).is_empty());
+        // A made-up number gets no label either.
+        assert!(kinds("You have 4711.08.", &known(&[100])).is_empty());
+    }
+
+    #[test]
+    fn the_amounts_of_the_next_result_keep_their_label_from_the_book() {
+        let mut figures = Figures::new();
+        figures.extend(&known(&[12345]));
+        assert_eq!(
+            kinds("It was 123.45.", &figures),
+            [("123.45".to_owned(), vec![LabelKind::FromBook])]
+        );
     }
 
     #[test]

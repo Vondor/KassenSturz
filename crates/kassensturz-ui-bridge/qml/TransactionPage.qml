@@ -548,6 +548,19 @@ Kirigami.ScrollablePage {
             Accessible.name: page.i18nContext.i18nc("@info %1 is a name as the bank delivered it", "As delivered by your bank or file: %1", text)
         }
 
+        // The payment purpose (German: Verwendungszweck) as the bank or
+        // file delivered it, read-only and never copied into the note, as
+        // on the Parts page (#1524, D-1019, D-1015).
+        Controls.Label {
+            visible: !page.adding && (page.entry.purpose ?? "") !== ""
+            Kirigami.FormData.label: page.i18nContext.i18nc("@label the payment purpose as the bank or file delivered it", "Purpose:")
+            text: page.entry.purpose ?? ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            Layout.maximumWidth: page.fieldWidth
+            Accessible.name: page.i18nContext.i18nc("@info %1 is a payment purpose as the bank delivered it", "Purpose as delivered by your bank or file: %1", text)
+        }
+
         Controls.ComboBox {
             id: categoryBox
             visible: page.editable

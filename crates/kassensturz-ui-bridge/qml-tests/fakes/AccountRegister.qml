@@ -15,6 +15,8 @@ import QtQuick
 QtObject {
     // What the stored transaction holds; a save changes it.
     property string note: "Algae bars 33"
+    // The bank's purpose `details` gives; empty unless a smoke sets it.
+    property string purpose: ""
     // Every form the page saved, in order.
     property var saved: []
     // What the stored note was each time the partners were read.
@@ -58,7 +60,7 @@ QtObject {
     function tagChoices() { return bookTags; }
 
     function details(accountId, transactionId) {
-        return ({ kind: "simple", moneyIn: true, amount: "530.00", otherParty: "", date: "2026-09-01", note: note, category: category, tags: tags, partTags: partTags });
+        return ({ kind: "simple", moneyIn: true, amount: "530.00", otherParty: "", date: "2026-09-01", note: note, purpose: purpose, category: category, tags: tags, partTags: partTags });
     }
     // As the Rust side: the categories of the direction, and `current` even
     // if it is of the other kind, when the book has it.

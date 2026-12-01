@@ -1981,7 +1981,9 @@ Kirigami.ApplicationWindow {
         id: openFolderChooser
 
         forBook: true
-        title: root.i18nContext.i18nc("@title:window", "Open another book")
+        // The system asks for a folder here, not a file, so the title says
+        // what to pick (issue #1510).
+        title: root.i18nContext.i18nc("@title:window", "Open another book: choose the folder it is in")
         onGranted: grant => root.openBookFromFolder(grant.path)
         onRefused: (code, reason) => root.showPassiveNotification(reason, 10000)
     }

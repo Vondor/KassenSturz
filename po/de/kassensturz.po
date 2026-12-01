@@ -14169,6 +14169,11 @@ msgctxt "@title:window"
 msgid "Open another book"
 msgstr "Anderes Haushaltsbuch öffnen"
 
+#, kde-format
+msgctxt "@title:window"
+msgid "Open another book: choose the folder it is in"
+msgstr "Anderes Haushaltsbuch öffnen: Wählen Sie den Ordner, in dem es liegt"
+
 #: crates/kassensturz-ui-bridge/qml/Main.qml:1151
 #, kde-format
 msgctxt "@title:window"
@@ -16409,6 +16414,17 @@ msgid ""
 msgstr ""
 "KassenSturz öffnet das Haushaltsbuch, das Sie zuletzt benutzt haben. Die "
 "meisten Haushalte brauchen nur eines."
+
+#, kde-format
+msgctxt "@info"
+msgid ""
+"You choose the folder your book is in, not the book file. KassenSturz then "
+"opens the book there, or asks which one if there are several. Most "
+"households need only one book."
+msgstr ""
+"Sie wählen den Ordner, in dem Ihr Haushaltsbuch liegt, nicht die Datei "
+"selbst. KassenSturz öffnet dann das Haushaltsbuch darin oder fragt, welches, "
+"wenn es mehrere sind. Die meisten Haushalte brauchen nur eines."
 
 #: crates/kassensturz-ui-bridge/qml/SettingsPage.qml:226
 #, kde-format

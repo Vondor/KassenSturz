@@ -1816,7 +1816,9 @@ mod tests {
 
         let with_purpose = details(&book, &checking, &ids[0], &TestLocale).expect("details");
         assert!(with_purpose.imported);
-        assert_eq!(with_purpose.purpose, "Card payment 07.10.2026\nThank you");
+        // On one line, as `shown_text` writes a line break (B-365), like the
+        // Parts page.
+        assert_eq!(with_purpose.purpose, "Card payment 07.10.2026 Thank you");
         // The note stays the user's own: the purpose isn't copied into it.
         assert_eq!(with_purpose.note, "");
         let without = details(&book, &checking, &ids[1], &TestLocale).expect("details");

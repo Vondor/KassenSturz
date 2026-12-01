@@ -459,6 +459,9 @@ ColumnLayout {
             return ctx.i18nc("@info %1 is a budget name, %2 and %3 are dates", "what the budget %1 has spent from %2 to %3", label.name, label.from, label.to);
         case "budget-left":
             return ctx.i18nc("@info %1 is a budget name, %2 and %3 are dates", "what the budget %1 has left from %2 to %3", label.name, label.from, label.to);
+        case "from-book":
+            // An amount a function gave that has no closer label (#1513).
+            return ctx.i18nc("@info what a figure in an AI answer is", "an amount from your book that the AI looked up");
         default:
             return "";
         }

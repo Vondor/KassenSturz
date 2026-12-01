@@ -94,7 +94,7 @@ Kirigami.ApplicationWindow {
                 // Emit an answer with one unambiguous and one two-label figure,
                 // shaped exactly as ai_chat_model.rs builds it.
                 chat.finished({
-                    text: "Balance is 2.208,25 EUR and groceries were 45,25 EUR.",
+                    text: "Balance is 2.208,25 EUR, groceries were 45,25 EUR and one entry was 90,76.",
                     unverified: [],
                     labelled: [
                         {
@@ -108,6 +108,13 @@ Kirigami.ApplicationWindow {
                             labels: [
                                 { kind: "category-total", name: "Groceries", from: "2026-11-01", to: "2026-11-30" },
                                 { kind: "payee-total", name: "Redwood Market", from: "2026-11-01", to: "2026-11-30" }
+                            ]
+                        },
+                        {
+                            // An amount with no closer label (#1513).
+                            number: "90,76",
+                            labels: [
+                                { kind: "from-book", name: "", from: "", to: "" }
                             ]
                         }
                     ],
@@ -132,6 +139,10 @@ Kirigami.ApplicationWindow {
                 window.check(
                     texts.indexOf("45,25 is one of these: the category Groceries, with everything inside it, from 2026-11-01 to 2026-11-30; the other party Redwood Market from 2026-11-01 to 2026-11-30") >= 0,
                     "ambiguous two-label line is shown; got:\n" + joined
+                );
+                window.check(
+                    texts.indexOf("90,76: an amount from your book that the AI looked up") >= 0,
+                    "an amount with no closer label still says it is from the book; got:\n" + joined
                 );
 
                 // The heading must wrap, not clip, in a narrow sidebar (#1500).

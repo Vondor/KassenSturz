@@ -28810,6 +28810,11 @@ msgctxt "@info %1 is a budget name, %2 and %3 are dates"
 msgid "what the budget %1 has left from %2 to %3"
 msgstr "was vom Budget %1 vom %2 bis zum %3 übrig ist"
 
+#, kde-format
+msgctxt "@info what a figure in an AI answer is"
+msgid "an amount from your book that the AI looked up"
+msgstr "ein Betrag aus Ihrem Haushaltsbuch, den die KI nachgeschlagen hat"
+
 #: crates/kassensturz-ui-bridge/qml/AiChatButtonsSettings.qml:50
 #, kde-format
 msgctxt "@option:check built-in chat button"

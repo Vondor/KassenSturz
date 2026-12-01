@@ -131,3 +131,46 @@ fn a_made_up_number_gets_no_label() {
     assert_eq!(answer.unverified.len(), 1);
     assert!(answer.labelled.is_empty(), "{:?}", answer.labelled);
 }
+
+#[test]
+fn an_amount_at_the_end_of_a_sentence_is_checked_and_labelled() {
+    // #1513: "was 90.76." read as a date, so it was neither checked nor
+    // labelled. A transaction's amount has no closer label, so it says it
+    // is from the book.
+    let book = space_colony();
+    let answer = ask(
+        &book,
+        vec![
+            calls(&[("c1", "search_transactions", r#"{"limit":5}"#)]),
+            answers(|result| {
+                let amount = result["rows"][0]["amount"].as_str().unwrap();
+                format!("One entry was {}.", amount.trim_start_matches('-'))
+            }),
+        ],
+    );
+    assert!(answer.unverified.is_empty(), "{:?}", answer.unverified);
+    let first = answer
+        .labelled
+        .first()
+        .unwrap_or_else(|| panic!("no label for {:?}", answer.text));
+    assert!(
+        first
+            .labels
+            .iter()
+            .any(|label| label.kind == LabelKind::FromBook),
+        "{first:?}"
+    );
+}
+
+#[test]
+fn a_made_up_amount_at_the_end_of_a_sentence_is_flagged() {
+    let book = space_colony();
+    let answer = ask(
+        &book,
+        vec![
+            calls(&[("c1", "list_accounts", "{}")]),
+            answers(|_| "Your spending was 90.77.".to_owned()),
+        ],
+    );
+    assert_eq!(answer.unverified.len(), 1, "{:?}", answer.text);
+}

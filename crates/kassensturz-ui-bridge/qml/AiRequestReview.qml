@@ -117,9 +117,20 @@ Item {
     width: 0
     height: 0
 
+    // The overlay of the window this item is in now: the main window's
+    // while the chat is in the sidebar, the chat window's while it is in a
+    // window of its own. It follows the chat when the panel moves.
+    readonly property Item overlay: Controls.Overlay.overlay
+
     Kirigami.Dialog {
         id: dialog
 
+        // The look opens where the question was asked (issues #1511,
+        // #1512): Kirigami's own choice of parent stays with the main
+        // window, so with the chat in its own window the request showed
+        // behind the chat window, in the window without focus, where the
+        // first click only brought that window to the front.
+        parent: review.overlay
         title: review.i18nContext.i18nc("@title:window", "Look at the request before it is sent")
         padding: Kirigami.Units.largeSpacing
         preferredWidth: Kirigami.Units.gridUnit * 32

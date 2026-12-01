@@ -125,6 +125,10 @@ pub struct EntryForm {
     /// page shows another one (the user or a Rule changed it); empty
     /// otherwise. The original stays next to what the user sees (D-375).
     pub delivered_name: String,
+    /// The payment purpose (German: Verwendungszweck) as the bank or file
+    /// delivered it for the account's part, shown read-only; empty when
+    /// none came (#1524, D-1019). It stays as delivered (D-067, D-375).
+    pub purpose: String,
     /// The bills and other documents linked to it, in their order
     /// (D-132, D-739). Shown with AI off too: the links are the user's.
     pub bills: Vec<BillText>,
@@ -453,6 +457,15 @@ pub fn details(
         .map(kassensturz_store::shown_text)
         .filter(|name| *name != other_party)
         .unwrap_or_default();
+    // Shown like the Parts page shows it (D-1015), so an unsplit
+    // transaction shows the purpose too (#1524, D-1019).
+    let purpose = own_split
+        .imported
+        .as_ref()
+        .and_then(|delivered| delivered.remittance_information.as_deref())
+        .map(kassensturz_store::shown_text)
+        .map(|text| text.trim().to_owned())
+        .unwrap_or_default();
     let mut whole_tags = tags::texts(&names, transaction.tags());
     tags::mark_rules(book, transaction.id(), &mut whole_tags)?;
     Ok(EntryForm {
@@ -480,6 +493,7 @@ pub fn details(
         ),
         imported: own.iter().any(|split| split.imported.is_some()),
         delivered_name,
+        purpose,
         bills: bill_texts(&transaction),
         locked: book.transaction_locked(transaction.id())?,
     })
@@ -1239,6 +1253,7 @@ mod tests {
                 note: String::new(),
                 imported: false,
                 delivered_name: String::new(),
+                purpose: String::new(),
                 tags: Vec::new(),
                 part_tags: Vec::new(),
                 bills: Vec::new(),
@@ -1729,6 +1744,83 @@ mod tests {
             code(&book, &checking, refused),
             "store.imported-split-changed"
         );
+    }
+
+    /// A bank fetch's purpose (German: Verwendungszweck) shows on the
+    /// transaction page, read from what the FinTS statement and the import
+    /// pipeline really store (#1524, D-1019): it was kept, but only the
+    /// Parts page and a hidden register column showed it.
+    #[test]
+    fn shows_the_purpose_a_bank_fetch_delivered() {
+        use kassensturz_bank::{
+            BankAccount, BankAccountId, BankAccountKind, Fetched, FetchedAmount,
+            FetchedTransaction, LoginId,
+        };
+        use kassensturz_core::Currency;
+        use kassensturz_import::Limits;
+        use kassensturz_pipeline::{Choices, import_statements};
+
+        let (mut book, checking) = book_with_checking();
+        let checking_id = find_account(&book, &checking).expect("account").id;
+        let eur = Currency::new(EUR, 2).expect("two decimal places");
+        let booked = |id: &str, minor_units: i64, purpose: &[&str]| FetchedTransaction {
+            booked: true,
+            bank_id: Some(id.to_owned()),
+            booking_date: Some(Date::constant(2026, 10, 8)),
+            value_date: Some(Date::constant(2026, 10, 8)),
+            amount: FetchedAmount::from_minor_units(minor_units, eur),
+            other_party_name: Some("Example Grocer".to_owned()),
+            other_party_iban: None,
+            purpose: purpose.iter().map(|line| (*line).to_owned()).collect(),
+        };
+        let fetched = Fetched {
+            account: BankAccount {
+                id: BankAccountId::new("acct-1"),
+                login: LoginId::new("login-1"),
+                kind: BankAccountKind::Current,
+                iban: Some("DE89370400440532013000".to_owned()),
+                number: None,
+                currency: Some(EUR),
+                name: None,
+            },
+            balance: None,
+            transactions: vec![
+                booked(
+                    "ID-1",
+                    -4523,
+                    &["Card payment 07.10.2026 ", "", "Thank you"],
+                ),
+                booked("ID-2", -1000, &[]),
+            ],
+        };
+        let statement = kassensturz_bank::statement(&fetched, &Limits::default()).expect("read");
+        let report = import_statements(
+            &mut book,
+            checking_id,
+            &[statement],
+            &Choices::default(),
+            None,
+        )
+        .expect("imported");
+        let ids: Vec<String> = report
+            .entries
+            .iter()
+            .filter_map(|entry| match &entry.outcome {
+                kassensturz_pipeline::EntryOutcome::Imported { transaction, .. } => {
+                    Some(transaction.to_string())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ids.len(), 2);
+
+        let with_purpose = details(&book, &checking, &ids[0], &TestLocale).expect("details");
+        assert!(with_purpose.imported);
+        assert_eq!(with_purpose.purpose, "Card payment 07.10.2026\nThank you");
+        // The note stays the user's own: the purpose isn't copied into it.
+        assert_eq!(with_purpose.note, "");
+        let without = details(&book, &checking, &ids[1], &TestLocale).expect("details");
+        assert_eq!(without.purpose, "");
     }
 
     #[test]

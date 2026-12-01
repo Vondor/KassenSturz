@@ -1572,6 +1572,7 @@ fn form_object(form: &EntryForm) -> QVariant {
         ("partTags", tags_object(&form.part_tags)),
         ("imported", QVariant::from(&form.imported)),
         ("deliveredName", text(&form.delivered_name)),
+        ("purpose", text(&form.purpose)),
         ("bills", bills_object(&form.bills)),
         ("locked", QVariant::from(&form.locked)),
     ])
@@ -1819,6 +1820,7 @@ mod tests {
             }],
             imported: true,
             delivered_name: "CORNER GROCERY".into(),
+            purpose: "Card payment 07.10.2026\nThank you".into(),
             bills: vec![BillText {
                 link: "/home/sam/Bills/RE 0042#1.pdf".into(),
                 name: "Invoice RE-0042".into(),
@@ -1831,9 +1833,14 @@ mod tests {
         assert_eq!(text_of(&form, "otherParty"), "Corner Grocery");
         assert!(flag_of(&form, "locked"));
         assert_eq!(text_of(&form, "deliveredName"), "CORNER GROCERY");
+        // The bank's purpose, read-only under the name (#1524, D-1019).
+        assert_eq!(
+            text_of(&form, "purpose"),
+            "Card payment 07.10.2026\nThank you"
+        );
         assert_eq!(text_of(&form, "note"), "Bought for the picnic");
         assert!(flag_of(&form, "imported"));
-        assert_eq!(keys(&form).len(), 16);
+        assert_eq!(keys(&form).len(), 17);
         // The bills as TransactionPage.qml reads them (D-739).
         let bills =
             elements(&crate::variant::read_back::object_of(&form, "bills")).expect("a list");

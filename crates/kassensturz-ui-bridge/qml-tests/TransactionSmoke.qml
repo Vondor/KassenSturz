@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 KassenSturz contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// check-panel: transaction page keeps a typed note
+// check-panel: transaction page keeps a typed note and shows the purpose
 
 // Opens TransactionPage.qml on a stand-in for AccountRegister (fakes/) and
 // checks that a note typed but not saved is saved before "Join with the
@@ -24,6 +24,7 @@ Kirigami.ApplicationWindow {
 
     AccountRegister {
         id: register
+        purpose: "Card payment 07.10.2026"
     }
 
     pageStack.initialPage: TransactionPage {
@@ -58,6 +59,9 @@ Kirigami.ApplicationWindow {
         onTriggered: {
             const notes = window.find(page, child => child instanceof Controls.TextArea, []);
             const joins = window.find(page, child => child instanceof Controls.Button && String(child.text).startsWith("Join with the other side"), []);
+            // The bank's purpose shows read-only (#1524, D-1019).
+            const purpose = window.find(page, child => child instanceof Controls.Label && child.text === "Card payment 07.10.2026", []);
+            window.check(purpose.length === 1 && purpose[0].visible, "the purpose label is shown, got " + purpose.length);
             window.check(notes.length === 1, "one note field, got " + notes.length);
             window.check(joins.length === 1, "one join button, got " + joins.length);
             window.check(notes[0].text === "Algae bars 33", "the stored note shows, got " + notes[0].text);

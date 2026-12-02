@@ -383,7 +383,7 @@ pub fn currency_choices(
 /// The currencies the book uses, in the order they came into use: those of
 /// the open accounts, or, in a book without accounts, those of the
 /// categories, which keep the currency the first start chose (D-116).
-fn currencies_in_use(book: &Book) -> Result<Vec<CurrencyCode>, StoreError> {
+pub(crate) fn currencies_in_use(book: &Book) -> Result<Vec<CurrencyCode>, StoreError> {
     // Sorted by ID, so in the order they were added (D-067).
     let all = book.all_accounts()?;
     let currencies_of = |pick: fn(&Account) -> bool| {

@@ -22,7 +22,7 @@ use kassensturz_core::{
 };
 use kassensturz_store::{ApplyRules, Book, RuleChange, RuleMatch, RuleRun, StoreError};
 
-use crate::accounts::usual_currency;
+use crate::accounts::{currencies_in_use, usual_currency};
 use crate::errors::{ErrorText, report_text};
 use crate::format::Locale;
 use crate::overview::LatestRow;
@@ -484,8 +484,16 @@ pub(crate) fn condition_form(
                     }
                 })
             };
+            // "Any amount" keeps no currency in the book, but the editor
+            // offers "Exactly" and "Between" on the same row, which read the
+            // amount in this currency: the book's usual one (B-474).
+            let usual = currencies_in_use(book)?
+                .first()
+                .map(ToString::to_string)
+                .unwrap_or_default();
             let form = ConditionForm {
                 kind: "amount".into(),
+                currency: usual,
                 ..empty()
             };
             match *test {
@@ -1567,6 +1575,7 @@ mod tests {
                 ConditionForm {
                     direction: "out".into(),
                     amount_test: "any".into(),
+                    currency: "EUR".into(),
                     ..condition("amount")
                 },
                 ConditionForm {
@@ -1591,6 +1600,34 @@ mod tests {
         let id = add(&mut book, &form);
         let read = form_of(&book, &id, &TestLocale).expect("form");
         assert_eq!(read, RuleForm { id, ..form });
+    }
+
+    #[test]
+    fn an_any_amount_rule_can_be_changed_to_an_exact_amount() {
+        // B-474: "Any amount" opened with no currency, so switching the row
+        // to "Exactly" could never be saved ("unknown currency").
+        let mut book = started();
+        checking(&mut book);
+        let mut saved = amount_form("out", "any", "", "");
+        saved.conditions[0].currency = String::new();
+        let id = add(&mut book, &saved);
+        let mut form = form_of(&book, &id, &TestLocale).expect("form");
+        assert_eq!(form.conditions[0].currency, "EUR");
+        form.conditions[0].amount_test = "exactly".into();
+        form.conditions[0].amount = "11,00".into();
+        change_rule(&mut book, &form, false, &TestLocale).expect("changed");
+        let eur = CurrencyCode::new("EUR").expect("code");
+        let rules = book.rules().expect("rules");
+        let saved = rules
+            .iter()
+            .find(|node| node.rule.id.to_string() == id)
+            .expect("saved");
+        assert_eq!(
+            saved.rule.conditions,
+            [Condition::Amount(AmountTest::Equals(
+                Money::from_minor_units(-1100, eur)
+            ))]
+        );
     }
 
     #[test]

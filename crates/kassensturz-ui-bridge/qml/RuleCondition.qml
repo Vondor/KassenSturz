@@ -186,7 +186,12 @@ Kirigami.AbstractCard {
                 currentIndex: card.condition.amountTest === "exactly" ? 1 : card.condition.amountTest === "between" ? 2 : 0
                 onActivated: index => {
                     ActionLog.taken("RuleCondition_howMuchMoney")
-                    card.edited({ amountTest: ["any", "exactly", "between"][index] })
+                    // An amount is read in a currency; a row without one
+                    // takes the usual one, or it could never be saved (B-474).
+                    const values = { amountTest: ["any", "exactly", "between"][index] };
+                    if (!card.condition.currency)
+                        values.currency = card.choices.currency;
+                    card.edited(values)
                 }
                 Accessible.name: card.i18nContext.i18nc("@label:listbox", "How much money")
             }

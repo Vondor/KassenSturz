@@ -168,7 +168,9 @@ pub const FUNCTIONS: &[Function] = &[
             the user's own accounts not joined as a Transfer, so it counts as income or \
             spending; \"skip_transfers\" keeps it. When the user also lets you read Rules, a row with a category or a \
             transfer has \"sorted_by\": \"rule\" with the Rule's \"rule_id\" from list_rules \
-            (no ID if that Rule was removed since), or \"by_hand\". All filters \
+            (no ID if that Rule was removed since), or \"by_hand\". \"locked_by_user\": true \
+            marks a transaction the user locked on purpose: a deliberate exception, never a \
+            mistake to report, and never to be changed, or a Rule changed for its sake. All filters \
             are optional and combine. With \"unsorted_only\" only entries not sorted into a \
             category yet are found. \"min_amount\" and \"max_amount\" keep entries by their size, \
             money in and out alike. \"sort\" \"largest_out\" lists the most money out first \

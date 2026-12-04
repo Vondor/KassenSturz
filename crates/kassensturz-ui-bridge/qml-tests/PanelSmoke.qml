@@ -97,6 +97,15 @@ Window {
         period: "last-month"
     }
 
+    // A chart whose column's formula fails says why (B-477).
+    ComponentPreview {
+        id: brokenChart
+
+        visible: false
+        subject: ({dataset: "spending_by_category", preview: {shows: "chart", chart: "bar", grouping: "each", chosen: "", only: "", columns: "broken-formula"}, fields: []})
+        period: "last-month"
+    }
+
     function find(item, type, out) {
         for (let i = 0; i < item.children.length; ++i) {
             const child = item.children[i];
@@ -199,6 +208,10 @@ Window {
             const broken = window.find(brokenPreview, "FormError", []).filter(message => message.result.code !== undefined);
             window.check(broken.length === 1 && broken[0].result.code === "report.formula-unknown-name" && broken[0].messageFor(broken[0].result).indexOf("Nothing is not a category") === 0, "the mistake takes the place of the figure");
             window.check(window.find(brokenPreview, "KpiCard", []).length === 0, "no card for a formula with a mistake");
+            const chartMistake = window.find(brokenChart, "FormError", []).filter(message => message.result.code !== undefined);
+            window.check(chartMistake.length === 1 && chartMistake[0].messageFor(chartMistake[0].result).indexOf("Nothing is not a category") === 0, "a chart's failing column formula says why: " + chartMistake.length);
+            const general = window.find(brokenChart, "InlineMessage", []).filter(message => message.text.indexOf("couldn't be shown right now") >= 0);
+            window.check(general.length === 0, "not the general message for a formula's mistake");
 
             // A refused change shows a message and nothing else.
             fake.view = Object.assign({}, fake.view, {error: {code: "report.document-invalid", reason: "bad-choice", path: "params.grouping"}});

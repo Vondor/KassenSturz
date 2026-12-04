@@ -7,7 +7,7 @@
 
 use kassensturz_core::GroupMember;
 
-use super::eval::{fits, written_path};
+use super::eval::{fits, the_one, written_path};
 use super::parse::side_word;
 use crate::Source;
 use crate::source::Kind as Side;
@@ -90,6 +90,47 @@ fn written(name: &str) -> String {
 /// itself alone is left out; the user can still type its path. A name an
 /// income and a spending category share is written with `Income.` or
 /// `Spending.` in front (D-654).
+/// The ways to write `member`, shortest first: its name, its path, each
+/// with its kind in front; each with the kind it was written with and the
+/// text a formula looks up. `None` for what the book doesn't have.
+pub(super) fn ways_to_write(
+    source: &Source,
+    member: GroupMember,
+) -> Option<Vec<(String, Option<Side>, String)>> {
+    let path = match member {
+        GroupMember::Group(id) => vec![
+            source
+                .groups()
+                .iter()
+                .find(|group| group.id == id)?
+                .name
+                .clone(),
+        ],
+        GroupMember::Category(id) => source
+            .tree()
+            .iter()
+            .find(|entry| entry.category.id == id)?
+            .path
+            .clone(),
+    };
+    let last = path.last()?;
+    let whole = path.join(" > ");
+    let own = fits(source, last, None)
+        .into_iter()
+        .find(|(found, _, _)| *found == member)?
+        .1;
+    Some(vec![
+        (written(last), None, last.clone()),
+        (written_path(own, &whole, false), None, whole.clone()),
+        (
+            format!("{}.{}", side_word(own), written(last)),
+            Some(own),
+            last.clone(),
+        ),
+        (written_path(own, &whole, true), Some(own), whole),
+    ])
+}
+
 pub(super) fn known(source: &Source) -> Vec<KnownName> {
     let candidates = source
         .groups()
@@ -103,31 +144,11 @@ pub(super) fn known(source: &Source) -> Vec<KnownName> {
         );
     candidates
         .filter_map(|(member, path)| {
-            let last = path.last()?;
-            let whole = path.join(" > ");
-            let own = fits(source, last, None)
-                .into_iter()
-                .find(|(found, _, _)| *found == member)?
-                .1;
-            // The ways to write it, the shortest first, each with what the
-            // formula then looks up: the name, the path, either with its
-            // side in front.
-            let ways = [
-                (written(last), None, last.clone()),
-                (written_path(own, &whole, false), None, whole.clone()),
-                (
-                    format!("{}.{}", side_word(own), written(last)),
-                    Some(own),
-                    last.clone(),
-                ),
-                (written_path(own, &whole, true), Some(own), whole),
-            ];
-            // What is typed must fit this one and nothing else.
+            let ways = ways_to_write(source, member)?;
+            // The third way has the member's own kind in front.
+            let own = ways.get(2)?.1?;
             let (text, _, _) = ways.into_iter().find(|(_, side, lookup)| {
-                matches!(
-                    fits(source, lookup, *side).as_slice(),
-                    [(found, _, _)] if *found == member
-                )
+                the_one(&fits(source, lookup, *side), lookup) == Some(member)
             })?;
             Some(KnownName {
                 written: text,

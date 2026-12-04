@@ -126,6 +126,7 @@ pub use formula::{
     Counted, FUNCTIONS, Formula, FormulaResult, FormulaValue, FunctionInfo, KnownName,
     MAX_FORMULA_ARGUMENTS, MAX_FORMULA_CHARS, MAX_FORMULA_DEPTH, MAX_FORMULA_NAMES,
     MAX_FORMULA_PERIODS, MAX_FORMULA_TOKENS, NumberForm, PLANS_WORD, PlanFigure, Term,
+    keeping_formulas,
 };
 pub use groups::{Overlap, Shown};
 /// The day of the week, for [`set_first_weekday`].
@@ -196,6 +197,8 @@ mod document_tests;
 mod filter_tests;
 #[cfg(test)]
 mod financial_tests;
+#[cfg(test)]
+mod formula_follow_tests;
 #[cfg(test)]
 mod formula_tests;
 #[cfg(test)]

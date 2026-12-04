@@ -24,10 +24,12 @@
 
 mod eval;
 mod exact;
+mod follow;
 mod lex;
 mod names;
 mod parse;
 
+pub use follow::keeping_formulas;
 pub use names::{FUNCTIONS, FunctionInfo, KnownName};
 
 /// The word in front of the figures of the planned payments (D-826).

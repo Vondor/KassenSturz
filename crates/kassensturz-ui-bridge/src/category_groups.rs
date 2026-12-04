@@ -9,7 +9,8 @@
 //! check (D-301); this file only turns text into IDs and errors into codes.
 
 use kassensturz_core::{AccountId, GroupId, GroupKind, GroupMember, Report};
-use kassensturz_store::{Book, StoreError};
+use kassensturz_report::keeping_formulas;
+use kassensturz_store::{Action, Book, StoreError};
 
 use crate::categories::{CategoryRow, view as category_view};
 use crate::errors::{ErrorText, report_text};
@@ -211,7 +212,10 @@ pub fn edit_group(
 ) -> Result<(), GroupsError> {
     let id = group_id(book, id)?;
     let members = members(book, member_ids)?;
-    Ok(book.edit_category_group(id, name, &members)?)
+    // Saved charts' formulas follow a renamed group (D-1021).
+    Ok(keeping_formulas(book, Action::EditGroup, |book| {
+        book.edit_category_group(id, name, &members)
+    })?)
 }
 
 /// Moves a group to `position` in the list, counted from 0.

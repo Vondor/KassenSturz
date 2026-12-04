@@ -10,7 +10,8 @@
 //! what is inside it, siblings by name.
 
 use kassensturz_core::{Account, AccountId, AccountKind, CurrencyCode, Report};
-use kassensturz_store::{Book, StoreError};
+use kassensturz_report::keeping_formulas;
+use kassensturz_store::{Action, Book, StoreError};
 
 use crate::errors::{ErrorText, report_text};
 use crate::format::Locale;
@@ -199,7 +200,9 @@ pub fn add_category(
         }
     };
     let id = AccountId::generate();
-    book.as_one_action(kassensturz_store::Action::AddCategory, |book| {
+    // A new category of a name a saved formula uses keeps the formula
+    // naming the one it named (D-1021).
+    keeping_formulas(book, Action::AddCategory, |book| {
         book.use_currency(currency)?;
         book.add_account(&Account {
             id,
@@ -220,7 +223,11 @@ pub fn add_category(
 /// Gives a category a new name.
 pub fn rename_category(book: &mut Book, id: &str, name: &str) -> Result<(), CategoryError> {
     let category = find(book, id)?;
-    Ok(book.rename_account(category.id, name.trim())?)
+    // Saved charts' formulas follow the new name (D-1021).
+    let name = name.trim();
+    Ok(keeping_formulas(book, Action::RenameCategory, |book| {
+        book.rename_account(category.id, name)
+    })?)
 }
 
 /// Removes an unused category through the book's undoable operation.
@@ -238,7 +245,10 @@ pub fn move_category(book: &mut Book, id: &str, parent: &str) -> Result<(), Cate
     } else {
         Some(find(book, parent)?.id)
     };
-    Ok(book.move_category(category.id, parent)?)
+    // Saved charts' formulas follow the new path (D-1021).
+    Ok(keeping_formulas(book, Action::MoveCategory, |book| {
+        book.move_category(category.id, parent)
+    })?)
 }
 
 /// The category (not account) the UI means by `id`.
@@ -412,6 +422,62 @@ mod tests {
         assert_eq!(code(&book, &error), "store.duplicate-account-name");
         let error = rename_category(&mut book, &groceries, "").expect_err("empty");
         assert_eq!(code(&book, &error), "store.empty-account-name");
+    }
+
+    /// The formula of the saved number card `id`, as the store keeps it.
+    fn saved_formula(book: &Book, id: kassensturz_core::ViewId) -> String {
+        let document = kassensturz_report::Document::read(&book.view(id).expect("view").document)
+            .expect("read");
+        let kassensturz_report::Item::Component(component) = &document.entries[0].item else {
+            panic!("a component");
+        };
+        match component.get("formula") {
+            Some(kassensturz_report::Setting::Text(text)) => text.clone(),
+            other => panic!("no formula: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn saved_formulas_follow_a_renamed_moved_or_new_category() {
+        // D-1021: through the page's own functions, as the user does it.
+        let mut book = book();
+        let [_, groceries, _, _, salary] = household(&mut book);
+        let mut card = kassensturz_report::Component::new(
+            kassensturz_report::ComponentType::KpiCard,
+            "income_expense_by_month",
+        )
+        .expect("card");
+        card.set(
+            "measure",
+            kassensturz_report::Setting::Word(kassensturz_report::FORMULA_MEASURE.into()),
+        )
+        .expect("measure");
+        card.set(
+            "formula",
+            kassensturz_report::Setting::Text("=Salary@\"last month\" - 'Food > Groceries'".into()),
+        )
+        .expect("formula");
+        let id = book
+            .add_view(&kassensturz_report::Document::view("Left", None, card).to_json())
+            .expect("saved");
+        rename_category(&mut book, &salary, "Monthly pay").expect("renamed");
+        assert_eq!(
+            saved_formula(&book, id),
+            "='Monthly pay'@\"last month\" - 'Food > Groceries'"
+        );
+        // Moved to the top, the path the formula writes no longer fits: it
+        // is written the shortest way from there.
+        move_category(&mut book, &groceries, "").expect("moved");
+        assert_eq!(
+            saved_formula(&book, id),
+            "='Monthly pay'@\"last month\" - Groceries"
+        );
+        // One undo takes back the move and its formula together.
+        book.undo().expect("undo").expect("a move");
+        assert_eq!(
+            saved_formula(&book, id),
+            "='Monthly pay'@\"last month\" - 'Food > Groceries'"
+        );
     }
 
     #[test]

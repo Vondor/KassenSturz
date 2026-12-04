@@ -74,8 +74,11 @@ ColumnLayout {
         : shownAsBudgets ? budgetData.view?.error !== undefined
         : asked.shows === "card" || asked.shows === "progress"
         ? cardData.view?.error !== undefined : chartData.view?.error !== undefined
-    // Whether the failure is about a custom chart's description.
-    readonly property bool customError: (chartData.view?.error?.code ?? "").startsWith("report.spec-")
+    // Whether the failure is one the chart can say in words: a custom
+    // chart's description, or a column's formula (B-477), e.g. a category
+    // it names was renamed. Anything else gets the general message.
+    readonly property bool customError: ["report.spec-", "report.formula-"]
+        .some(prefix => (chartData.view?.error?.code ?? "").startsWith(prefix))
     // What the object that drew the component says about its filters.
     readonly property var filterView: shownAsBudgets ? budgetData.view?.filter
         : usesFormula ? formulaView.filter
@@ -234,6 +237,8 @@ ColumnLayout {
     // A custom chart that can't be drawn says why in the words of its
     // description (M6e.3, D-508): parts that are not supported, a text that
     // is too big or can't be read.
+    // A column whose formula can't be worked out says why the same way
+    // (B-477), as a number card with a formula does.
     Loader {
         Layout.fillWidth: true
         active: preview.failed && preview.customError

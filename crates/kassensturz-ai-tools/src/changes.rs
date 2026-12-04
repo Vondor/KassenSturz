@@ -1430,7 +1430,9 @@ impl ChangeSet {
                 Err(error) => return Err(error.into()),
             }
         }
-        book.as_one_action(Action::ApplyAiChanges, |book| {
+        // Saved charts' formulas keep naming what they named when the set
+        // renames or moves a category or adds one of the same name (D-1021).
+        kassensturz_report::keeping_formulas(book, Action::ApplyAiChanges, |book| {
             for change in &self.changes {
                 match change {
                     ProposedChange::NewCategory(new) => {

@@ -1672,12 +1672,9 @@ fn a_kind_does_not_hide_names_that_are_still_unclear() {
         "report.formula-ambiguous-name position=2 name=Pets \
          paths=Income.'Pets', Spending.'Pets', Spending.'Rent > Pets' by=kind"
     );
-    // Told the kind, the list that is left is pasted as it stands.
-    assert_eq!(
-        mistake(figure("=Spending.Pets")),
-        "report.formula-ambiguous-name position=2 name=Spending.Pets \
-         paths=Spending.'Pets', Spending.'Rent > Pets' by=kind"
-    );
+    // Told the kind, the top-level one is named by its whole path, as the
+    // list writes it (B-476, D-1022); the other by its path.
+    assert_eq!(figure("=Spending.Pets"), Ok(eur(0)));
     assert_eq!(figure("=Spending.'Pets'"), figure("=Spending.Pets"));
     assert_eq!(figure("=Spending.'Rent > Pets'"), Ok(eur(0)));
 }

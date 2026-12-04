@@ -671,6 +671,63 @@ fn names(book: &Book) -> Vec<String> {
         .collect()
 }
 
+/// The formula of the saved number card `id`, as the store keeps it.
+fn card_formula(book: &Book, id: kassensturz_core::ViewId) -> String {
+    let document =
+        kassensturz_report::Document::read(&book.view(id).expect("view").document).expect("read");
+    let kassensturz_report::Item::Component(component) = &document.entries[0].item else {
+        panic!("a component");
+    };
+    match component.get("formula") {
+        Some(kassensturz_report::Setting::Text(text)) => text.clone(),
+        other => panic!("no formula: {other:?}"),
+    }
+}
+
+#[test]
+fn a_confirmed_set_keeps_saved_formulas_naming_what_they_named() {
+    // D-1021: the set's renames, moves and new namesakes are followed in
+    // the saved charts, in the same undo step.
+    let Sample {
+        mut book,
+        groceries,
+        ..
+    } = sample();
+    let mut card = kassensturz_report::Component::new(
+        kassensturz_report::ComponentType::KpiCard,
+        "income_expense_by_month",
+    )
+    .expect("card");
+    card.set(
+        "measure",
+        kassensturz_report::Setting::Word(kassensturz_report::FORMULA_MEASURE.into()),
+    )
+    .expect("measure");
+    card.set(
+        "formula",
+        kassensturz_report::Setting::Text("=Groceries * 2".into()),
+    )
+    .expect("formula");
+    let id = book
+        .add_view(&kassensturz_report::Document::view("Twice", None, card).to_json())
+        .expect("saved");
+    let proposal = propose(
+        &book,
+        &json!({
+            "edit_categories": [{"category_id": groceries.to_string(), "name": "Supermarket"}],
+        }),
+    )
+    .expect("prepared");
+    proposal
+        .changes
+        .apply(&mut book, Confirmed::by_the_user())
+        .expect("applied");
+    assert_eq!(card_formula(&book, id), "=Supermarket * 2");
+    book.undo().expect("one undo takes both back");
+    assert_eq!(card_formula(&book, id), "=Groceries * 2");
+    assert_eq!(book.account(groceries).expect("there").name, "Groceries");
+}
+
 #[test]
 fn categories_are_renamed_and_moved_with_what_is_inside_them() {
     let Sample {

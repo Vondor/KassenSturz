@@ -17,6 +17,10 @@ QtObject {
     function showWith(dataset, kind, period, grouping, chosen, showHidden) {
         show(dataset, kind, period, grouping);
         asked.push("with " + chosen + " " + showHidden);
+        // A column whose formula names nothing (B-477).
+        if (String(chosen).endsWith(";broken-formula")) {
+            view = {error: {code: "report.formula-unknown-name", name: "Nothing", position: 2}};
+        }
     }
 
     // The words for a yes/no answer in a custom chart (D-525).

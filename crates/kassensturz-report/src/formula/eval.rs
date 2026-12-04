@@ -179,6 +179,35 @@ pub(super) fn fits(
     found
 }
 
+/// The one of `found` that `text` names: the only fit, or else the only
+/// one whose whole path from the top is `text` (B-476, D-1022): with a
+/// top-level `Salary` and its subcategory `Salary > Salary`, `'Salary'` is
+/// the top-level one and `'Salary > Salary'` the subcategory. A formula that
+/// names one category today names the same one under this rule; only names
+/// that were refused as unclear can now be written. `None` when that still
+/// leaves more than one (a group and a category of one name, D-654).
+pub(super) fn the_one(found: &[(GroupMember, Side, String)], text: &str) -> Option<GroupMember> {
+    if let [(member, _, _)] = found {
+        return Some(*member);
+    }
+    let parts: Vec<String> = text
+        .trim()
+        .to_lowercase()
+        .split('>')
+        .map(|part| part.trim().to_owned())
+        .collect();
+    let mut whole = found.iter().filter(|(_, _, path)| {
+        path.to_lowercase()
+            .split(" > ")
+            .map(str::trim)
+            .eq(parts.iter().map(String::as_str))
+    });
+    match (whole.next(), whole.next()) {
+        (Some((member, _, _)), None) => Some(*member),
+        _ => None,
+    }
+}
+
 /// A path as a formula names it, in single quotes, with the side in front
 /// when `with_side` (D-653).
 pub(super) fn written_path(side: Side, path: &str, with_side: bool) -> String {
@@ -203,12 +232,14 @@ fn resolve(source: &Source, name: &Name) -> Result<Target, ReportError> {
         return Ok(Target::All(side));
     }
     let found = fits(source, &name.text, name.side);
+    if let Some(member) = the_one(&found, &name.text) {
+        return Ok(Target::Member(member));
+    }
     match found.as_slice() {
         [] => Err(ReportError::FormulaUnknownName {
             position: name.at,
             name: name.shown(),
         }),
-        [(member, _, _)] => Ok(Target::Member(*member)),
         _ => {
             let by_kind = name.side.is_some() || found.iter().any(|fit| fit.1 != found[0].1);
             Err(ReportError::FormulaAmbiguousName {

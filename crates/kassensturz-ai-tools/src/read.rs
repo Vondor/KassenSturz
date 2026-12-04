@@ -1199,6 +1199,15 @@ fn holds(transaction: &Transaction, part: &Split, text: &str) -> bool {
         })
 }
 
+/// What a search answer says once when a row has `locked_by_user` (B-475,
+/// D-1020): the user locked that transaction on purpose, so a model checking
+/// categories or Rules must not take it for a mistake. Fixed text.
+pub(crate) const LOCKED_BY_USER_NOTE: &str = "Rows with locked_by_user: true are \
+    transactions the user locked on purpose, a deliberate exception: a category or payee \
+    that differs from what a Rule would give is intended. Leave them out of any check for \
+    mistakes or inconsistencies, never propose a change to them or to a Rule because of \
+    them, and don't ask the user about them.";
+
 /// The fewest letters or digits a `reference` must have, so a short number
 /// never matches half the book (D-738).
 pub(crate) const MIN_REFERENCE_CHARS: usize = 4;
@@ -1394,8 +1403,10 @@ pub(crate) fn search_transactions(
     }
 
     // What the user locked, so a model leaves it out of a change set
-    // (D-1018); a lock says nothing about money, so every reader sees it.
+    // (D-1018) and out of its checks for mistakes (B-475, D-1020); a lock
+    // says nothing about money, so every reader sees it.
     let locked = book.locked_transactions()?;
+    let mut any_locked = false;
     let mut rows = Vec::new();
     for &(date, transaction, part, account) in found.iter().skip(search.offset).take(search.limit) {
         let mut row = search_row(
@@ -1410,7 +1421,8 @@ pub(crate) fn search_transactions(
         if locked.contains(&transaction.id())
             && let Value::Object(fields) = &mut row
         {
-            fields.insert("locked".into(), Value::Bool(true));
+            fields.insert("locked_by_user".into(), Value::Bool(true));
+            any_locked = true;
         }
         rows.push(row);
     }
@@ -1422,6 +1434,10 @@ pub(crate) fn search_transactions(
     });
     if search.offset > 0 {
         result["offset"] = w.count(search.offset);
+    }
+    // Said once per answer, only when a row needs it (B-475, D-1020).
+    if any_locked {
+        result["locked_by_user_note"] = Value::from(LOCKED_BY_USER_NOTE);
     }
     // So a model never takes the rows shown for all of the matches (#187):
     // how many come after these, and where the next page starts (#593).

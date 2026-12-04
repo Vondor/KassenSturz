@@ -58,6 +58,14 @@ pub const PART_DETAILS_HINT: &str = "This transaction's existing parts carry ext
 split_transactions for this transaction again; tell the user plainly to split it themselves \
 on KassenSturz's Parts page.";
 
+/// What [`ToolError::hint`] tells the model when a change set touches a
+/// transaction the user locked (B-475, D-1020; the refusal is D-1018).
+/// Fixed text, never the call's.
+pub const TRANSACTION_LOCKED_HINT: &str = "The user locked this transaction on purpose, so it \
+is skipped and nothing of this call was prepared. Call propose_changes again without it. It \
+is a deliberate exception, not a mistake: don't propose a change to it or to a Rule because \
+of it, and don't ask the user about it again.";
+
 /// What a refused length of a trend or a daily balance tells the model
 /// (US7, #1036, D-794): which data take it. Fixed text, never the call's.
 pub const LENGTH_HINT: &str = "trend_length is only for data moving_average and macd; \
@@ -590,6 +598,7 @@ impl ToolError {
                 Some(LENGTH_HINT)
             }
             Self::CategoryNotRule => Some(CATEGORY_NOT_RULE_HINT),
+            Self::TransactionLocked { .. } => Some(TRANSACTION_LOCKED_HINT),
             Self::BillInInbox => Some(BILL_IN_INBOX_HINT),
             Self::BillTurnBudget { .. } => Some(BILL_BUDGET_HINT),
             Self::NotEditable {

@@ -3548,10 +3548,12 @@ fn a_transaction_the_user_locked_is_left_out_of_every_change() {
         code(propose(&book, &categorize(bought))),
         "ai-tools.transaction-locked"
     );
-    let Err(ToolError::TransactionLocked { transaction }) = refused else {
+    let Err(error @ ToolError::TransactionLocked { transaction }) = refused else {
         panic!("{refused:?}");
     };
     assert_eq!(transaction, bought);
+    // B-475, D-1020: the model is told it is the user's deliberate exception.
+    assert_eq!(error.hint(), Some(crate::error::TRANSACTION_LOCKED_HINT));
     let note = json!({"edit_transactions": [{"transaction_id": bought.to_string(), "note": "x"}]});
     assert_eq!(code(propose(&book, &note)), "ai-tools.transaction-locked");
     let mixed = json!({
@@ -3569,22 +3571,41 @@ fn a_transaction_the_user_locked_is_left_out_of_every_change() {
     assert!(matches!(error, ChangeError::OutOfDate), "{error:?}");
     assert_eq!(book.transaction(unsorted).expect("read"), before);
 
-    // A search says which entries are locked.
+    // A search says which entries the user locked, and once what that
+    // means (B-475, D-1020).
     let found = crate::call(&book, "search_transactions", &json!({}), today).expect("found");
     let rows = found.value["rows"].as_array().expect("rows");
     assert!(!rows.is_empty());
     for row in rows {
         let id = row["transaction_id"].as_str().expect("an ID");
         let locked = id == bought.to_string() || id == unsorted.to_string();
-        assert_eq!(row.get("locked") == Some(&json!(true)), locked, "{row}");
+        assert_eq!(
+            row.get("locked_by_user") == Some(&json!(true)),
+            locked,
+            "{row}"
+        );
         if !locked {
-            assert!(row.get("locked").is_none());
+            assert!(row.get("locked_by_user").is_none());
         }
+        assert!(row.get("locked").is_none(), "{row}");
     }
+    assert_eq!(
+        found.value["locked_by_user_note"],
+        json!(crate::read::LOCKED_BY_USER_NOTE)
+    );
 
-    // Unlocked, it may be changed again.
+    // Unlocked, it may be changed again, and a search without locked rows
+    // carries no note.
     book.set_transaction_locked(unsorted, false)
         .expect("unlocked");
+    book.set_transaction_locked(bought, false)
+        .expect("unlocked");
+    let found = crate::call(&book, "search_transactions", &json!({}), today).expect("found");
+    assert!(
+        found.value.get("locked_by_user_note").is_none(),
+        "{}",
+        found.value
+    );
     propose(&book, &categorize(unsorted))
         .expect("prepared")
         .changes

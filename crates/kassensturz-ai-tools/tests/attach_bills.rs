@@ -237,7 +237,14 @@ fn a_bill_is_reviewed_linked_as_one_undo_and_the_file_stays_untouched() {
         .join("2026/INV-5501.pdf")
         .canonicalize()
         .unwrap();
-    assert_eq!(first.link, real.to_str().unwrap());
+    // The link is the real path without Windows' `\\?\` prefix (B-484).
+    let real_text = real.to_str().unwrap();
+    let shown = real_text
+        .strip_prefix(r"\\?\")
+        .filter(|rest| !rest.starts_with("UNC"))
+        .unwrap_or(real_text);
+    assert_eq!(first.link, shown);
+    assert!(!first.link.starts_with(r"\\?\"), "{}", first.link);
     let before = f.book.transaction(f.debit).unwrap();
     let history = f.book.history().unwrap().len();
     proposal

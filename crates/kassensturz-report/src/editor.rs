@@ -177,33 +177,88 @@ fn new_id(entries: &[Entry]) -> String {
 /// column, which, with its text.
 type FormulaSlot = (String, &'static str, Option<usize>, String);
 
-/// The formulas of the components of `entries`.
-fn formula_slots(entries: &[Entry]) -> Vec<FormulaSlot> {
+/// The formulas of one component, filed under `id`.
+fn component_slots(id: &str, component: &Component) -> Vec<FormulaSlot> {
     let mut slots = Vec::new();
-    for entry in entries {
-        let Item::Component(component) = &entry.item else {
-            continue;
-        };
-        for (property, setting) in component.settings() {
-            match (property.kind, setting) {
-                (PropertyKind::Formula, Setting::Text(text)) => {
-                    slots.push((entry.id.clone(), property.key, None, text.clone()));
-                }
-                (PropertyKind::Columns, Setting::Columns(list)) => {
-                    for (at, column) in list.iter().enumerate() {
-                        slots.push((
-                            entry.id.clone(),
-                            property.key,
-                            Some(at),
-                            column.formula.clone(),
-                        ));
-                    }
-                }
-                _ => {}
+    for (property, setting) in component.settings() {
+        match (property.kind, setting) {
+            (PropertyKind::Formula, Setting::Text(text)) => {
+                slots.push((id.to_owned(), property.key, None, text.clone()));
             }
+            (PropertyKind::Columns, Setting::Columns(list)) => {
+                for (at, column) in list.iter().enumerate() {
+                    slots.push((
+                        id.to_owned(),
+                        property.key,
+                        Some(at),
+                        column.formula.clone(),
+                    ));
+                }
+            }
+            _ => {}
         }
     }
     slots
+}
+
+/// The formulas of the components of `entries`.
+fn formula_slots(entries: &[Entry]) -> Vec<FormulaSlot> {
+    entries
+        .iter()
+        .filter_map(|entry| match &entry.item {
+            Item::Component(component) => Some(component_slots(&entry.id, component)),
+            Item::Unknown(_) => None,
+        })
+        .flatten()
+        .collect()
+}
+
+/// The formulas that went from one text to another between two readings of
+/// the same saved document, as pairs of old and new text (B-485).
+pub fn formula_changes(before: &Document, after: &Document) -> Vec<(String, String)> {
+    let now = formula_slots(&after.entries);
+    formula_slots(&before.entries)
+        .into_iter()
+        .filter_map(|slot| {
+            let new = now
+                .iter()
+                .find(|other| other.0 == slot.0 && other.1 == slot.1 && other.2 == slot.2)?;
+            (new.3 != slot.3 && !new.3.is_empty()).then(|| (slot.3, new.3.clone()))
+        })
+        .collect()
+}
+
+/// Writes the new text of a pair of `changes` into every formula of
+/// `component` that holds exactly its old text, so a statistic that is not
+/// saved follows what changed the saved ones (B-485); whether anything
+/// changed.
+pub fn follow_formula_changes(component: &mut Component, changes: &[(String, String)]) -> bool {
+    let slots: Vec<(FormulaSlot, String)> = component_slots("", component)
+        .into_iter()
+        .filter_map(|slot| {
+            let to = changes.iter().find(|(from, _)| *from == slot.3)?.1.clone();
+            Some((slot, to))
+        })
+        .collect();
+    let mut changed = false;
+    for ((_, key, column, from), to) in &slots {
+        let setting = match (column, component.get(key)) {
+            (None, Some(Setting::Text(text))) if text == from => Setting::Text(to.clone()),
+            (Some(at), Some(Setting::Columns(list))) => {
+                let mut list = list.clone();
+                match list.get_mut(*at) {
+                    Some(one) if &one.formula == from => one.formula.clone_from(to),
+                    _ => continue,
+                }
+                Setting::Columns(list)
+            }
+            _ => continue,
+        };
+        if component.set(key, setting).is_ok() {
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Writes `to` into every slot of `entries` that still holds `from`;

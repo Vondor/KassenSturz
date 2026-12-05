@@ -16,7 +16,7 @@ use core::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QVariant};
-use kassensturz_core::Report;
+use kassensturz_core::{Report, ViewKind};
 use kassensturz_store::Book;
 
 use crate::errors::{ErrorText, report_text};
@@ -82,6 +82,15 @@ pub mod qobject {
         /// Deletes a saved view. Undo brings it back.
         #[qinvokable]
         fn remove(self: Pin<&mut SavedViews>, id: &QString) -> QVariant;
+
+        /// Writes into an unsaved statistic (a component as JSON text) the
+        /// formulas the saved views were rewritten to by the last change
+        /// of the book, such as Undo of a category rename, where it still
+        /// has their old text; gives the text back as it was if nothing
+        /// applies (B-485).
+        #[qinvokable]
+        #[cxx_name = "followFormulas"]
+        fn follow_formulas(self: &SavedViews, component: &QString) -> QString;
     }
 
     extern "RustQt" {
@@ -96,6 +105,10 @@ pub mod qobject {
 #[derive(Default)]
 pub struct SavedViewsRust {
     view: QVariant,
+    /// The saved views as the last reading found them, as ID and document.
+    seen: Vec<(String, String)>,
+    /// Formulas the last reading found rewritten, as old and new text.
+    rewritten: Vec<(String, String)>,
 }
 
 fn row_object(row: &Row) -> QVariant {
@@ -147,6 +160,19 @@ fn change<T>(f: impl FnOnce(&mut Book) -> Result<T, ViewsError>) -> Result<T, Er
 
 impl qobject::SavedViews {
     fn refresh(mut self: Pin<&mut Self>) {
+        let now = read_book(|book| {
+            Ok(book
+                .views(Some(ViewKind::View))?
+                .into_iter()
+                .map(|stored| (stored.id.to_string(), stored.document))
+                .collect::<Vec<_>>())
+        })
+        .ok();
+        if let Some(now) = now {
+            let mut rust = self.as_mut().rust_mut();
+            rust.rewritten = saved_views::rewritten_formulas(&rust.seen, &now);
+            rust.seen = now;
+        }
         let view = match read_book(|book| Ok(saved_views::list(book)?)) {
             Ok(rows) => view_object(&rows),
             Err(error) => error_object(&error),
@@ -155,11 +181,18 @@ impl qobject::SavedViews {
         self.as_mut().view_changed();
     }
 
+    fn follow_formulas(&self, component: &QString) -> QString {
+        saved_views::follow_formulas(&component.to_string(), &self.rust().rewritten)
+            .map_or_else(|| component.clone(), QString::from)
+    }
+
     /// Shows the new state after a change, or returns why it failed.
     fn finish(mut self: Pin<&mut Self>, result: Result<QVariant, ErrorText>) -> QVariant {
         match result {
             Ok(done) => {
                 self.as_mut().refresh();
+                // What the user's own change wrote is not a rewrite to follow.
+                self.as_mut().rust_mut().rewritten.clear();
                 self.as_mut().changed();
                 done
             }

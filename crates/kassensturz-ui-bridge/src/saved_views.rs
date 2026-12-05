@@ -12,7 +12,9 @@
 //! one that can't be opened, and can still be renamed or deleted.
 
 use kassensturz_core::{StoredView, ViewKind};
-use kassensturz_report::{Component, Document, Item, ReportError};
+use kassensturz_report::{
+    Component, Document, Item, ReportError, follow_formula_changes, formula_changes,
+};
 use kassensturz_store::{Book, StoreError};
 
 /// Why a saved view couldn't be kept or opened.
@@ -181,9 +183,40 @@ pub fn remove(book: &mut Book, id: &str) -> Result<(), ViewsError> {
     Ok(book.remove_view(stored.id)?)
 }
 
+/// The formulas of the saved views that went from one text to another
+/// between two readings, as pairs of old and new text (B-485).
+pub fn rewritten_formulas(
+    before: &[(String, String)],
+    now: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for (id, was) in before {
+        let Some((_, is)) = now.iter().find(|(other, _)| other == id) else {
+            continue;
+        };
+        if was == is {
+            continue;
+        }
+        if let (Ok(was), Ok(is)) = (Document::read(was), Document::read(is)) {
+            pairs.extend(formula_changes(&was, &is));
+        }
+    }
+    pairs
+}
+
+/// An unsaved statistic (component JSON) with the rewritten formulas
+/// written into it, or nothing when none applies (B-485).
+pub fn follow_formulas(component_json: &str, rewritten: &[(String, String)]) -> Option<String> {
+    if rewritten.is_empty() {
+        return None;
+    }
+    let mut component = Component::from_json(component_json).ok()?;
+    follow_formula_changes(&mut component, rewritten).then(|| component.to_value().to_string())
+}
+
 #[cfg(test)]
 mod tests {
-    use kassensturz_report::{ComponentType, Setting};
+    use kassensturz_report::{ColumnSetting, ComponentType, Setting};
 
     use super::*;
 
@@ -196,6 +229,58 @@ mod tests {
 
     fn json(component: &Component) -> String {
         component.to_value().to_string()
+    }
+
+    fn with_formula(formula: &str) -> Component {
+        let mut component = pie();
+        component
+            .set(
+                "columns",
+                Setting::Columns(vec![ColumnSetting {
+                    name: "Food column".into(),
+                    members: Vec::new(),
+                    formula: formula.into(),
+                }]),
+            )
+            .unwrap();
+        component
+    }
+
+    fn formula_of(json: &str) -> String {
+        let component = Component::from_json(json).unwrap();
+        match component.get("columns") {
+            Some(Setting::Columns(list)) => list[0].formula.clone(),
+            other => panic!("columns, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_unsaved_statistic_follows_formulas_the_saved_views_were_rewritten_to() {
+        // B-485: Undo of a rename writes the old name back into the saved
+        // view; the draft in the Builder holds the renamed one.
+        let before = vec![(
+            "v1".to_owned(),
+            Document::view("F1", None, with_formula("Groceries")).to_json(),
+        )];
+        let now = vec![(
+            "v1".to_owned(),
+            Document::view("F1", None, with_formula("'Food'")).to_json(),
+        )];
+        let rewritten = rewritten_formulas(&before, &now);
+        assert_eq!(
+            rewritten,
+            vec![("Groceries".to_owned(), "'Food'".to_owned())]
+        );
+
+        let draft = json(&with_formula("Groceries"));
+        let followed = follow_formulas(&draft, &rewritten).expect("the draft follows");
+        assert_eq!(formula_of(&followed), "'Food'");
+
+        // A draft with another formula, nothing rewritten and a reading
+        // that did not change are left as they are.
+        assert!(follow_formulas(&json(&with_formula("Rent")), &rewritten).is_none());
+        assert!(follow_formulas(&draft, &[]).is_none());
+        assert!(rewritten_formulas(&now, &now).is_empty());
     }
 
     #[test]

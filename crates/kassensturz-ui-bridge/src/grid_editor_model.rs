@@ -380,6 +380,18 @@ fn follow_stored_formulas(layout: &mut Layout, before: &[Seen], now: &[Seen]) ->
 /// `followed` was read ([`follow_stored_formulas`]), and makes `now` what
 /// the next change is followed from, so a second rename, or Undo of the
 /// first, is followed too (B-489). Whether anything changed.
+/// After "Save as a new dashboard" the session goes on from the dashboards
+/// as they are now: what `refresh` follows from is `now`, even when it has
+/// not run yet since the session began (B-492).
+fn restart_following(
+    seen: &mut Option<Vec<Seen>>,
+    followed: &mut Option<Vec<Seen>>,
+    now: Vec<Seen>,
+) {
+    *seen = None;
+    *followed = Some(now);
+}
+
 fn follow_refresh(layout: Option<&mut Layout>, followed: &mut Vec<Seen>, now: Vec<Seen>) -> bool {
     let changed = layout.is_some_and(|layout| follow_stored_formulas(layout, followed, &now));
     *followed = now;
@@ -1028,14 +1040,14 @@ impl qobject::DashboardLayout {
         match change_book(|book| {
             dashboards::save_as(book, &layout.editor, &name, &built_in_name)?;
             let list = dashboards::list(book, &built_in_name)?;
-            Ok((
-                book.views(Some(ViewKind::Dashboard))?
-                    .first()
-                    .map(|view| view.id),
-                list,
-            ))
+            let now: Vec<Seen> = book
+                .views(Some(ViewKind::Dashboard))?
+                .into_iter()
+                .map(|view| (view.id, view.document))
+                .collect();
+            Ok((now.first().map(|(id, _)| *id), list, now))
         }) {
-            Ok((first, list)) => {
+            Ok((first, list, now)) => {
                 let mut this = self.as_mut().rust_mut();
                 if let Some(layout) = this.layout.as_mut()
                     && layout.stored.is_none()
@@ -1046,7 +1058,8 @@ impl qobject::DashboardLayout {
                     this.shown = first;
                 }
                 this.dashboards = list;
-                this.seen = None;
+                let this = &mut *this;
+                restart_following(&mut this.seen, &mut this.followed, now);
                 self.as_mut().show();
                 self.as_mut().changed();
                 map([])
@@ -1691,6 +1704,18 @@ mod tests {
             Some(kassensturz_report::Setting::Text(text)) => text.clone(),
             other => panic!("no formula: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_layout_saved_as_new_before_any_refresh_still_follows_a_rename() {
+        // B-492: `followed` is None until the first refresh.
+        let (mut layout, card, seen) = session_on_formula("='Food'");
+        let (mut seen_slot, mut followed_slot) = (Some(seen.clone()), None);
+        restart_following(&mut seen_slot, &mut followed_slot, seen.clone());
+        let mut baseline = followed_slot.clone().or(seen_slot.clone()).unwrap();
+        let groceries = rewritten(&seen, "='Food'", "=Groceries");
+        assert!(follow_refresh(Some(&mut layout), &mut baseline, groceries));
+        assert_eq!(formula_in(&layout, &card), "=Groceries");
     }
 
     #[test]

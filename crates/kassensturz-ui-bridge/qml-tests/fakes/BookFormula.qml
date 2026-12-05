@@ -58,6 +58,12 @@ QtObject {
         return {start: match.index, end: cursor, names: names};
     }
 
+    // Whether a name or a path with > is a category or group of the whole
+    // book, income too (B-478).
+    function nameKnown(typed) {
+        return ["salary", "salary > salary"].some(name => name.indexOf(typed.trim().toLowerCase()) >= 0);
+    }
+
     // The mistake in a period, or nothing (B-351).
     function periodProblem(text) {
         if (text.indexOf("last 0 days") >= 0) {

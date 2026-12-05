@@ -328,6 +328,13 @@ mod tests {
             1,
             "only showChangeReview may push the review page"
         );
+        // After Back the review is still on the stack but not current, and
+        // pop() alone does nothing: it must be made current again (B-483).
+        let (_, show) = main
+            .split_once("function showChangeReview")
+            .expect("showChangeReview");
+        let (show, _) = show.split_once("function closeChangeReview").expect("next");
+        assert!(show.contains("pageStack.currentIndex = i"), "{show}");
     }
 
     /// Kirigami's `OverlaySheet` prints "Binding loop detected for property

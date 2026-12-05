@@ -1164,6 +1164,15 @@ Kirigami.ApplicationWindow {
         const open = changeReviewPageOf(setId);
         if (open) {
             pageStack.pop(open);
+            // After Back the review stays on the stack while an earlier page
+            // is the current one, and pop() then changes nothing: bring the
+            // review itself into view (B-483).
+            for (let i = pageStack.depth - 1; i >= 0; --i) {
+                if (pageStack.get(i) === open) {
+                    pageStack.currentIndex = i;
+                    break;
+                }
+            }
         } else {
             pushPage(aiChangeReviewPage, { setId: setId });
         }

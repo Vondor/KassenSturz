@@ -241,10 +241,10 @@ impl Known {
             }
             Err(error) => return Err(error),
         };
-        let link = path
-            .to_str()
-            .ok_or(ToolError::BadArgument { argument: "file" })?
-            .to_owned();
+        let link = without_verbatim_prefix(
+            path.to_str()
+                .ok_or(ToolError::BadArgument { argument: "file" })?,
+        );
         let title = item
             .string("title")?
             .map(|text| free_text(text, "title"))
@@ -253,7 +253,7 @@ impl Known {
         if stored
             .attachments()
             .iter()
-            .any(|attachment| attachment.link == link)
+            .any(|attachment| without_verbatim_prefix(&attachment.link) == link)
             || !linked.insert((id, link.clone()))
         {
             return Err(ToolError::Duplicate);
@@ -342,6 +342,27 @@ pub fn bill_path(folder: &Path, file: &str) -> Result<PathBuf, ToolError> {
         return Err(ToolError::BillNotFound);
     }
     Ok(real)
+}
+
+/// A bill's path as the user should see it: Windows' `canonicalize` gives
+/// the verbatim form `\\?\C:\...` (or `\\?\UNC\server\share`), which
+/// is the same file but reads as noise (B-484). Other paths, and a path too
+/// long for the plain form, stay as they are.
+pub(crate) fn without_verbatim_prefix(path: &str) -> String {
+    const MAX_PLAIN: usize = 259;
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        let plain = format!(r"\\{rest}");
+        if plain.len() <= MAX_PLAIN {
+            return plain;
+        }
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        let mut chars = rest.chars();
+        let drive = chars.next().is_some_and(|c| c.is_ascii_alphabetic());
+        if drive && chars.next() == Some(':') && rest.len() <= MAX_PLAIN {
+            return rest.to_owned();
+        }
+    }
+    path.to_owned()
 }
 
 /// Classifies a failed `canonicalize` for `rel` under canonical `real_folder`:
@@ -500,6 +521,19 @@ pub(super) fn apply(book: &mut Book, change: &AttachBill) -> Result<(), ChangeEr
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_windows_verbatim_prefix_is_left_off_a_shown_path() {
+        use super::without_verbatim_prefix as plain;
+        assert_eq!(plain(r"\\?\C:\Bills\a.pdf"), r"C:\Bills\a.pdf");
+        assert_eq!(plain(r"\\?\UNC\nas\bills\a.pdf"), r"\\nas\bills\a.pdf");
+        // Nothing to remove, or a form that is not the plain one.
+        assert_eq!(plain(r"C:\Bills\a.pdf"), r"C:\Bills\a.pdf");
+        assert_eq!(plain("/home/user/bills/a.pdf"), "/home/user/bills/a.pdf");
+        assert_eq!(plain(r"\\?\Volume{1}\a.pdf"), r"\\?\Volume{1}\a.pdf");
+        let long = format!(r"\\?\C:\{}", "x".repeat(300));
+        assert_eq!(plain(&long), long);
+    }
+
     use super::*;
 
     #[test]

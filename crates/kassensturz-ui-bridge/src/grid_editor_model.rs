@@ -32,7 +32,7 @@ use cxx_qt_lib::{QString, QVariant};
 use kassensturz_core::Report;
 use kassensturz_core::{ViewId, ViewKind};
 use kassensturz_report::{
-    Filters, NumberForm, OVERVIEW_NAME, Origin, ReportError, grid, templates,
+    Document, Filters, NumberForm, OVERVIEW_NAME, Origin, ReportError, grid, templates,
 };
 use kassensturz_store::Book;
 
@@ -352,6 +352,24 @@ impl Default for DashboardLayoutRust {
 
 /// A stored dashboard as it was read: its ID and its document.
 type Seen = (ViewId, String);
+
+/// Writes into `layout`'s session the formulas the stored dashboard it
+/// started from was rewritten to since `before` was read, where the session
+/// still has the old text. Whether anything changed.
+fn follow_stored_formulas(layout: &mut Layout, before: &[Seen], now: &[Seen]) -> bool {
+    let Some(id) = layout.stored else {
+        return false;
+    };
+    let find = |list: &[Seen]| {
+        list.iter()
+            .find(|(seen, _)| *seen == id)
+            .and_then(|(_, json)| Document::read(json).ok())
+    };
+    match (find(before), find(now)) {
+        (Some(was), Some(is)) if was != is => layout.editor.follow_stored_formulas(&was, &is),
+        _ => false,
+    }
+}
 
 /// Which dashboard to show after the book changed (D-436, *Undo across
 /// dashboards*): the one shown if it is still there and either it changed
@@ -854,9 +872,38 @@ impl qobject::DashboardLayout {
         )
     }
 
-    fn refresh(self: Pin<&mut Self>) {
+    fn refresh(mut self: Pin<&mut Self>) {
         if !self.rust().editing {
             self.load(false);
+            return;
+        }
+        // A session under way is left alone, except that the formulas of
+        // the stored dashboard follow what changed them under it, such as
+        // Undo of a category rename (B-480).
+        let before = self.rust().seen.clone();
+        let Some(before) = before else {
+            return;
+        };
+        let Some(now) = read_book(|book| {
+            Ok(book
+                .views(Some(ViewKind::Dashboard))?
+                .into_iter()
+                .map(|view| (view.id, view.document))
+                .collect::<Vec<Seen>>())
+        })
+        .ok() else {
+            return;
+        };
+        // `seen` stays as the session found it, for what Done or Cancel
+        // follow afterwards; following twice changes nothing more.
+        let changed = self
+            .as_mut()
+            .rust_mut()
+            .layout
+            .as_mut()
+            .is_some_and(|layout| follow_stored_formulas(layout, &before, &now));
+        if changed {
+            self.show();
         }
     }
 
@@ -1185,7 +1232,6 @@ impl qobject::DashboardLayout {
 mod tests {
     use super::*;
     use crate::variant::read_back::{flag_of, keys, list_of, number_of, object_of, text_of};
-    use kassensturz_report::Document;
 
     fn layout() -> Layout {
         Layout::open(&Book::create_in_memory().unwrap(), None, OVERVIEW_NAME).unwrap()

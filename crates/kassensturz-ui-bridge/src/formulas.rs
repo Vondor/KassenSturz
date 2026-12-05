@@ -549,6 +549,22 @@ fn fits(known: &KnownName, typed: &str) -> Option<bool> {
     Some(last.is_some_and(|name| name.starts_with(&typed)))
 }
 
+/// Whether `typed` names something in the whole book, a category of either
+/// kind or a group, as the formula's own reader would find it: a name, or a
+/// path written with ` > ` (B-478). The board's own list holds only the
+/// categories of its dataset, so it cannot tell an income name from a typo.
+pub fn name_known(book: &Book, locale: &impl Locale, typed: &str) -> bool {
+    let Ok(this_month) = Period::this_month(locale.today()) else {
+        return false;
+    };
+    let Ok(source) = Source::read(book, this_month) else {
+        return false;
+    };
+    Formula::known_names(&source)
+        .iter()
+        .any(|known| fits(known, typed).is_some())
+}
+
 /// The names of the book that fit the word at `cursor` (a UTF-16 position,
 /// as QML counts) in `text`, so the field can complete what is typed.
 pub fn complete(book: &Book, locale: &impl Locale, text: &str, cursor: usize) -> Completion {

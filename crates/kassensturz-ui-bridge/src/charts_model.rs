@@ -602,6 +602,9 @@ pub(crate) fn error_object(error: &ChartsError) -> QVariant {
             // Where in a description something is wrong: the user's own
             // words, shown as plain text and never as a message (D-034).
             ErrorParam::Text(path) if *name == "path" => path.clone(),
+            // The name a formula mistake is about is the user's own word,
+            // shown as text in a message with a place for it (B-479).
+            ErrorParam::Text(word) if report.code.starts_with("report.formula-") => word.clone(),
             _ => String::new(),
         };
         (*name, text(&shown))
@@ -1303,6 +1306,18 @@ mod tests {
             assert!(!keys(&view).contains(&"error".to_owned()), "{formula}");
             assert_eq!(list_of(&view, "totals").len(), 1, "{formula}");
         }
+    }
+
+    #[test]
+    fn an_unknown_name_in_a_formula_column_reads_back_with_its_name() {
+        // B-479: the preview banner needs the name the mistake is about.
+        let book = book();
+        let mut asked = request("spending_by_category", "pie");
+        asked.columns = vec![("Col".into(), Vec::new(), "'No Such Category'".into())];
+        let view = view_with(&book, &asked);
+        let error = object_of(&view, "error");
+        assert_eq!(text_of(&error, "code"), "report.formula-unknown-name");
+        assert_eq!(text_of(&error, "name"), "No Such Category");
     }
 
     #[test]

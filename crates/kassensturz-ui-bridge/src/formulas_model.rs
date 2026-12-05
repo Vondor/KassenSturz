@@ -86,6 +86,12 @@ pub mod qobject {
         #[qinvokable]
         fn functions(self: Pin<&mut BookFormula>) -> QVariant;
 
+        /// Whether `typed` is a category or group of the book, of any kind
+        /// (B-478).
+        #[qinvokable]
+        #[cxx_name = "nameKnown"]
+        fn name_known(self: Pin<&mut BookFormula>, typed: &QString) -> bool;
+
         /// The mistake in how `formula` writes a period, as the error object
         /// of a formula (`code` and its parameters), or nothing when its
         /// periods are fine (B-351).
@@ -156,6 +162,11 @@ impl qobject::BookFormula {
 
     fn functions(self: Pin<&mut Self>) -> QVariant {
         functions_object(&formulas::number_form(&app_locale()))
+    }
+
+    fn name_known(self: Pin<&mut Self>, typed: &QString) -> bool {
+        session::with_book(|book| formulas::name_known(book, &app_locale(), &typed.to_string()))
+            .unwrap_or(false)
     }
 
     fn period_problem(self: Pin<&mut Self>, formula: &QString) -> QVariant {

@@ -1987,6 +1987,92 @@ fn a_tag_taken_off_by_hand_is_not_put_back_and_comes_back_by_hand() {
 }
 
 #[test]
+fn no_rule_tags_a_transaction_the_user_locked() {
+    // B-488: the tags of a Rule, alone or with a category, leave a locked
+    // transaction as it is, as its category does (D-1018).
+    let Sample {
+        mut book,
+        checking,
+        groceries,
+        ..
+    } = sample();
+    let (taxes, shop) = (tag(&mut book, "Tax relevant"), tag(&mut book, "Shop"));
+    let only_tags = tagging("Tax", "Lumen Life", vec![taxes]);
+    book.add_rule(&only_tags, None).expect("added");
+    let mut sorting = rule(
+        "Market",
+        vec![name_contains("Fresho")],
+        Some(BookTo::Category(groceries)),
+    );
+    sorting.actions.tags = vec![shop];
+    book.add_rule(&sorting, None).expect("added");
+
+    let pension = imported(&mut book, checking, -9_000, 3, "Lumen Life");
+    let other = imported(&mut book, checking, -9_000, 4, "Lumen Life");
+    let bought = imported(&mut book, checking, -2_000, 5, "Fresho Market");
+    for id in [pension.id(), bought.id()] {
+        assert!(book.set_transaction_locked(id, true).expect("locked"));
+    }
+    let (pension, bought) = (
+        book.transaction(pension.id()).expect("read"),
+        book.transaction(bought.id()).expect("read"),
+    );
+    let untouched = |book: &Book| {
+        assert_eq!(book.transaction(pension.id()).expect("read"), pension);
+        assert_eq!(book.transaction(bought.id()).expect("read"), bought);
+        assert!(tags_of(book, pension.id()).is_empty());
+        assert!(tags_of(book, bought.id()).is_empty());
+    };
+
+    // Named one by one, as after an import.
+    let run = book
+        .run_rules_on(&[pension.id(), bought.id()])
+        .expect("ran");
+    assert!(run.changes_nothing(), "{run:?}");
+    untouched(&book);
+
+    // A preview and "Apply all" with "sort again" only tag the open one.
+    let resort = ApplyRules {
+        rule: None,
+        resort: true,
+    };
+    let preview = book.preview_apply_rules(resort).expect("preview");
+    let tagged: Vec<TransactionId> = preview.tagged.iter().map(|t| t.transaction).collect();
+    assert_eq!(tagged, [other.id()]);
+    book.apply_rules(resort).expect("applied");
+    untouched(&book);
+    assert_eq!(tags_of(&book, other.id()).len(), 1);
+
+    // One Rule at a time, and a plain run.
+    for rule in [only_tags.id, sorting.id] {
+        let run = book
+            .apply_rules(ApplyRules {
+                rule: Some(rule),
+                resort: true,
+            })
+            .expect("applied");
+        assert!(run.tagged.is_empty(), "{run:?}");
+    }
+    assert!(book.run_rules().expect("run").tagged.is_empty());
+    untouched(&book);
+
+    // Unlocked, the Rules tag and sort them as usual.
+    for id in [pension.id(), bought.id()] {
+        book.set_transaction_locked(id, false).expect("unlocked");
+    }
+    book.apply_rules(ApplyRules::default()).expect("applied");
+    assert_eq!(
+        tags_of(&book, pension.id()),
+        [(taxes, crate::TagAddedBy::Rule(Some(only_tags.id)))]
+    );
+    assert_eq!(
+        tags_of(&book, bought.id()),
+        [(shop, crate::TagAddedBy::Rule(Some(sorting.id)))]
+    );
+    assert_eq!(other_side(&book, &bought, checking), Some(groceries));
+}
+
+#[test]
 fn a_sub_rule_adds_its_tags_to_its_parents() {
     let Sample {
         mut book,

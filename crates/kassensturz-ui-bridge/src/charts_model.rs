@@ -584,6 +584,24 @@ fn overlays_object(model: &ChartModel, prepared: &Prepared) -> QVariant {
     )
 }
 
+/// How one parameter of an error is shown to QML as text.
+fn param_text(name: &str, value: &ErrorParam, code: &str) -> String {
+    match value {
+        ErrorParam::Keyword(word) => (*word).to_owned(),
+        // How many parts of a description are not supported (M6e.3).
+        ErrorParam::Number(number) => number.to_string(),
+        // The currencies of a mixed-currency formula banner (B-493).
+        ErrorParam::Currency(currency) => currency.to_string(),
+        // Where in a description something is wrong: the user's own
+        // words, shown as plain text and never as a message (D-034).
+        ErrorParam::Text(path) if name == "path" => path.clone(),
+        // The name a formula mistake is about is the user's own word,
+        // shown as text in a message with a place for it (B-479).
+        ErrorParam::Text(word) if code.starts_with("report.formula-") => word.clone(),
+        _ => String::new(),
+    }
+}
+
 /// The error of a request as QML gets it: its code, and for an unsupported
 /// kind the kind. A request with a name that isn't one of the fixed ones is a
 /// mistake in the screen and logged, not shown.
@@ -595,18 +613,7 @@ pub(crate) fn error_object(error: &ChartsError) -> QVariant {
         return map([("error", map([("code", text("charts.bad-request"))]))]);
     };
     let params = report.params.iter().map(|(name, value)| {
-        let shown = match value {
-            ErrorParam::Keyword(word) => (*word).to_owned(),
-            // How many parts of a description are not supported (M6e.3).
-            ErrorParam::Number(number) => number.to_string(),
-            // Where in a description something is wrong: the user's own
-            // words, shown as plain text and never as a message (D-034).
-            ErrorParam::Text(path) if *name == "path" => path.clone(),
-            // The name a formula mistake is about is the user's own word,
-            // shown as text in a message with a place for it (B-479).
-            ErrorParam::Text(word) if report.code.starts_with("report.formula-") => word.clone(),
-            _ => String::new(),
-        };
+        let shown = param_text(name, value, report.code);
         (*name, text(&shown))
     });
     let mut entries = vec![("code", text(report.code))];
@@ -1152,6 +1159,21 @@ mod tests {
         let view = view_object(&result);
         assert!(flag_of(&view, "empty"));
         assert!(list_of(&view, "charts").is_empty());
+    }
+
+    #[test]
+    fn a_currency_parameter_is_shown_as_its_code() {
+        // B-493: the mixed-currency banner names both currencies.
+        let eur = kassensturz_core::CurrencyCode::new("EUR").unwrap();
+        let usd = kassensturz_core::CurrencyCode::new("USD").unwrap();
+        for (currency, code) in [(eur, "EUR"), (usd, "USD")] {
+            let shown = param_text(
+                "first_currency",
+                &kassensturz_core::ErrorParam::Currency(currency),
+                "report.formula-mixed-currencies",
+            );
+            assert_eq!(shown, code);
+        }
     }
 
     #[test]

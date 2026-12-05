@@ -670,6 +670,9 @@ fn add_params(value: &mut Map<String, Value>, report: &ErrorReport) {
             // The category a budget refusal is about, by the ID the AI has
             // from list_categories (#830).
             ErrorParam::Account(id) if *name == "category_id" => Value::from(id.to_string()),
+            // The transaction a lock refusal is about, so the AI can leave
+            // it out of the batch and prepare the rest again (B-481).
+            ErrorParam::Transaction(id) if *name == "transaction_id" => Value::from(id.to_string()),
             _ => continue,
         };
         value.entry(*name).or_insert(param);

@@ -1885,6 +1885,10 @@ fn error_json(report: &ErrorReport, prepares: bool) -> Value {
             ErrorParam::Account(id) if *name == "category_id" => {
                 out.insert((*name).into(), json!(id.to_string()));
             }
+            // The transaction a lock refusal is about (B-481).
+            ErrorParam::Transaction(id) if *name == "transaction_id" => {
+                out.insert((*name).into(), json!(id.to_string()));
+            }
             _ => {}
         }
     }
@@ -2048,6 +2052,21 @@ fn with_round_budget_note(mut value: Value, note: &str) -> Value {
 mod tests {
     use super::*;
     use kassensturz_ai_tools::FUNCTIONS;
+
+    /// B-481: a refusal because the user locked a transaction names it by ID,
+    /// so the model can leave just that one out and prepare the rest again.
+    #[test]
+    fn a_locked_transaction_refusal_names_the_transaction() {
+        let transaction = kassensturz_core::TransactionId::from_bytes([7; 16]);
+        let error = kassensturz_ai_tools::ToolError::TransactionLocked { transaction };
+        let answer = error_json(&error.model_report(), true);
+        assert_eq!(answer["error"], "ai-tools.transaction-locked", "{answer}");
+        assert_eq!(
+            answer["transaction_id"],
+            json!(transaction.to_string()),
+            "{answer}"
+        );
+    }
 
     /// Bill tools (`bill_folder`, `inbox`, `read_bill`, `attach_bills`,
     /// `file_bills`) are offered in the built-in chat only when BOTH their

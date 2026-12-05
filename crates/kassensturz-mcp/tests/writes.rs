@@ -590,6 +590,36 @@ fn a_budget_refused_names_the_category_by_its_id() {
 }
 
 #[test]
+fn a_locked_transaction_is_refused_by_its_id() {
+    // B-481: the refusal says the lock is on purpose, and now also which
+    // transaction of the batch it is, so the AI can leave just that one out.
+    let folder = Folder::new("writes-locked-transaction");
+    folder.allow(&["AllowEditTransactions=true"]);
+    let path = folder.book();
+    let locked = kassensturz_core::TransactionId::from_bytes([2; 16]);
+    {
+        let mut book = Book::open(&path, &folder.computer()).expect("book opened");
+        assert!(book.set_transaction_locked(locked, true).expect("locked"));
+    }
+    let mut session = Session::start(folder.path(), &path);
+    session.initialize("2025-06-18");
+    let (answer, is_error) = session.call(
+        "propose_changes",
+        json!({"check_only": true, "edit_transactions": [
+            {"transaction_id": locked.to_string(), "note": "Weekly shop"},
+        ]}),
+    );
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["error"], "ai-tools.transaction-locked", "{answer}");
+    assert_eq!(
+        answer["transaction_id"],
+        json!(locked.to_string()),
+        "{answer}"
+    );
+    assert!(session.finish().status.success());
+}
+
+#[test]
 fn a_call_only_checked_answers_what_it_would_prepare_and_sends_nothing() {
     let folder = Folder::new("writes-check-only");
     folder.allow(&["AllowNewBudgets=true", "AllowNewViews=true"]);

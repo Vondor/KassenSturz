@@ -169,7 +169,7 @@ impl qobject::SavedViews {
         })
         .ok();
         if let Some(now) = now {
-            let rust = self.as_mut().rust_mut();
+            let mut rust = self.as_mut().rust_mut();
             rust.rewritten = saved_views::rewritten_formulas(&rust.seen, &now);
             rust.seen = now;
         }

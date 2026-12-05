@@ -261,3 +261,84 @@ fn the_sort_counts_what_it_tags_and_a_check_says_so() {
     // A second sort has nothing left to do.
     assert_ne!(code(propose(&sample.book, &call)), "prepared");
 }
+
+#[test]
+fn the_sort_neither_tags_nor_sorts_a_transaction_the_user_locked() {
+    // B-488: the store's Rule runs leave a locked transaction as it is, tags
+    // included, so the sort never names it (D-1018).
+    let (mut sample, mut rules) = with_rules();
+    let (animals, shop) = (
+        tag(&mut sample.book, "Animals"),
+        tag(&mut sample.book, "Shop"),
+    );
+    // A Rule that only tags, and one that sorts and tags.
+    let tagger = Rule {
+        id: RuleId::generate(),
+        name: "Animals".into(),
+        match_mode: MatchMode::All,
+        conditions: vec![Condition::Text {
+            field: TextField::Payee,
+            operator: TextOperator::Contains,
+            value: "pet".into(),
+            case_sensitive: false,
+        }],
+        actions: Actions {
+            book_to: None,
+            payee: None,
+            tags: vec![animals],
+        },
+    };
+    sample.book.add_rule(&tagger, None).expect("Rule");
+    rules[1].actions.tags = vec![shop];
+    sample.book.update_rule(&rules[1]).expect("Rule");
+    let call = json!({"sort_with_rules": [{}]});
+    // Prepared while it was not locked yet.
+    let before_lock = propose(&sample.book, &call).expect("prepared");
+    sample
+        .book
+        .set_transaction_locked(sample.unsorted, true)
+        .expect("locked");
+    let locked = sample.book.transaction(sample.unsorted).expect("Pet Shop");
+
+    for call in [call, json!({"sort_with_rules": [{"sort_again": true}]})] {
+        match propose(&sample.book, &call) {
+            Ok(proposal) => {
+                let ProposedChange::SortWithRules(sort) = &proposal.changes.changes()[0] else {
+                    panic!("a sort");
+                };
+                assert!(
+                    sort.tagged
+                        .iter()
+                        .all(|tagging| tagging.transaction != sample.unsorted),
+                    "{sort:?}"
+                );
+                assert!(
+                    sort.changes
+                        .iter()
+                        .all(|change| change.transaction != sample.unsorted),
+                    "{sort:?}"
+                );
+                proposal
+                    .changes
+                    .apply(&mut sample.book, Confirmed::by_the_user())
+                    .expect("applied");
+            }
+            Err(error) => assert_eq!(code(Err(error)), "ai-tools.not-changeable"),
+        }
+        assert_eq!(
+            sample.book.transaction(sample.unsorted).expect("Pet Shop"),
+            locked
+        );
+    }
+    // A set prepared before the lock changes nothing.
+    let error = before_lock
+        .changes
+        .apply(&mut sample.book, Confirmed::by_the_user())
+        .expect_err("refused");
+    assert!(matches!(error, ChangeError::OutOfDate), "{error:?}");
+    assert_eq!(
+        sample.book.transaction(sample.unsorted).expect("Pet Shop"),
+        locked
+    );
+    assert!(locked.all_tags().is_empty());
+}

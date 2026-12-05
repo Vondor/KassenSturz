@@ -850,7 +850,8 @@ impl Book {
     /// sorts it; it is checked from each of its own parts. A tag the
     /// transaction carries, or one the user took off it, isn't added; nor
     /// is one past the most a transaction carries, which is reported as
-    /// skipped.
+    /// skipped. A transaction the user locked gets no tags, as it gets no
+    /// category (D-1018, B-488).
     fn plan_tags(
         &self,
         rules: &RuleSet,
@@ -860,6 +861,7 @@ impl Book {
         run: &mut RuleRun,
     ) -> Result<(), StoreError> {
         let removed = self.removed_transaction_tags()?;
+        let locked = self.locked_transactions()?;
         let mut transactions = match only {
             Some(only) => {
                 let mut ids: Vec<TransactionId> = only.iter().copied().collect();
@@ -877,6 +879,7 @@ impl Book {
             }
             None => self.transactions()?,
         };
+        transactions.retain(|transaction| !locked.contains(&transaction.id()));
         transactions.sort_by_key(|transaction| (transaction.booking_date(), transaction.id()));
         for transaction in &transactions {
             let id = transaction.id();

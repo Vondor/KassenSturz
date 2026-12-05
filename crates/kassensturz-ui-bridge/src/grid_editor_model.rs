@@ -327,6 +327,10 @@ pub struct DashboardLayoutRust {
     /// The book's dashboards as last read, to follow what Undo changed;
     /// `None` until the book is read the first time.
     seen: Option<Vec<Seen>>,
+    /// The book's dashboards as the session's formulas last followed them
+    /// (B-489); `None` until a session first follows a change, and then
+    /// [`Self::seen`] is where it starts.
+    followed: Option<Vec<Seen>>,
     /// The built-in Overview's name in the user's language.
     built_in_name: String,
     /// What the filter bar holds for now (D-351): a choice made while the
@@ -344,6 +348,7 @@ impl Default for DashboardLayoutRust {
             dashboards: Vec::new(),
             shown: None,
             seen: None,
+            followed: None,
             built_in_name: OVERVIEW_NAME.to_owned(),
             bar: None,
         }
@@ -369,6 +374,16 @@ fn follow_stored_formulas(layout: &mut Layout, before: &[Seen], now: &[Seen]) ->
         (Some(was), Some(is)) if was != is => layout.editor.follow_stored_formulas(&was, &is),
         _ => false,
     }
+}
+
+/// Follows in `layout`'s session what changed the stored dashboards since
+/// `followed` was read ([`follow_stored_formulas`]), and makes `now` what
+/// the next change is followed from, so a second rename, or Undo of the
+/// first, is followed too (B-489). Whether anything changed.
+fn follow_refresh(layout: Option<&mut Layout>, followed: &mut Vec<Seen>, now: Vec<Seen>) -> bool {
+    let changed = layout.is_some_and(|layout| follow_stored_formulas(layout, followed, &now));
+    *followed = now;
+    changed
 }
 
 /// Which dashboard to show after the book changed (D-436, *Undo across
@@ -713,6 +728,7 @@ impl qobject::DashboardLayout {
                 this.layout = Some(layout);
                 this.dashboards = list;
                 this.seen = Some(now);
+                this.followed = None;
             }
             None => {
                 this.layout = None;
@@ -879,9 +895,13 @@ impl qobject::DashboardLayout {
         }
         // A session under way is left alone, except that the formulas of
         // the stored dashboard follow what changed them under it, such as
-        // Undo of a category rename (B-480).
-        let before = self.rust().seen.clone();
-        let Some(before) = before else {
+        // Undo of a category rename (B-480), as often as they change.
+        let before = self
+            .rust()
+            .followed
+            .clone()
+            .or_else(|| self.rust().seen.clone());
+        let Some(mut before) = before else {
             return;
         };
         let Some(now) = read_book(|book| {
@@ -895,13 +915,10 @@ impl qobject::DashboardLayout {
             return;
         };
         // `seen` stays as the session found it, for what Done or Cancel
-        // follow afterwards; following twice changes nothing more.
-        let changed = self
-            .as_mut()
-            .rust_mut()
-            .layout
-            .as_mut()
-            .is_some_and(|layout| follow_stored_formulas(layout, &before, &now));
+        // follow afterwards; `followed` moves on with each change (B-489).
+        let mut this = self.as_mut().rust_mut();
+        let changed = follow_refresh(this.layout.as_mut(), &mut before, now);
+        this.followed = Some(before);
         if changed {
             self.show();
         }
@@ -1627,5 +1644,105 @@ mod tests {
         assert_eq!(grid::snap(150, 100), 2);
         assert!(grid::is_narrow(300, 8, 18));
         assert!(!grid::is_narrow(1200, 8, 18));
+    }
+
+    /// A book with one stored dashboard holding a number card with
+    /// `formula`, a session open on it, and the stored dashboards as read.
+    fn session_on_formula(formula: &str) -> (Layout, String, Vec<Seen>) {
+        use kassensturz_report::{Component, ComponentType, Editor, FORMULA_MEASURE, Setting};
+        let mut editor = Editor::new(Document::default_overview().unwrap()).unwrap();
+        let card = editor
+            .add(Component::new(ComponentType::KpiCard, "income_expense_by_month").unwrap())
+            .unwrap();
+        editor
+            .change(&card, |component| {
+                component.set("measure", Setting::Word(FORMULA_MEASURE.into()))?;
+                component.set("formula", Setting::Text(formula.into()))
+            })
+            .unwrap();
+        let mut book = Book::create_in_memory().unwrap();
+        let id = book.add_view(&editor.document().to_json()).unwrap();
+        let layout = Layout::open(&book, Some(id), OVERVIEW_NAME).unwrap();
+        let seen = vec![(id, book.view(id).unwrap().document)];
+        (layout, card, seen)
+    }
+
+    /// The stored dashboards of `seen` with every `from` formula written as
+    /// `to`, as a rename or its Undo writes them.
+    fn rewritten(seen: &[Seen], from: &str, to: &str) -> Vec<Seen> {
+        let quoted = |text: &str| serde_json::to_string(text).unwrap();
+        seen.iter()
+            .map(|(id, json)| (*id, json.replace(&quoted(from), &quoted(to))))
+            .collect()
+    }
+
+    fn formula_in(layout: &Layout, card: &str) -> String {
+        let entry = layout
+            .editor
+            .document()
+            .entries
+            .iter()
+            .find(|entry| entry.id == card)
+            .unwrap();
+        let kassensturz_report::Item::Component(component) = &entry.item else {
+            panic!("not a component");
+        };
+        match component.get("formula") {
+            Some(kassensturz_report::Setting::Text(text)) => text.clone(),
+            other => panic!("no formula: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_open_layout_follows_two_renames_in_a_row() {
+        // B-489: Food is renamed to Groceries, then to Pantry, while the
+        // layout is arranged.
+        let (mut layout, card, seen) = session_on_formula("='Food'");
+        let mut followed = seen.clone();
+        let groceries = rewritten(&seen, "='Food'", "=Groceries");
+        assert!(follow_refresh(
+            Some(&mut layout),
+            &mut followed,
+            groceries.clone()
+        ));
+        assert_eq!(formula_in(&layout, &card), "=Groceries");
+        assert_eq!(followed, groceries);
+        let pantry = rewritten(&groceries, "=Groceries", "=Pantry");
+        assert!(follow_refresh(
+            Some(&mut layout),
+            &mut followed,
+            pantry.clone()
+        ));
+        assert_eq!(formula_in(&layout, &card), "=Pantry");
+        assert!(!layout.editor.has_changes());
+        // Read again with nothing changed, nothing more happens.
+        assert!(!follow_refresh(Some(&mut layout), &mut followed, pantry));
+        assert_eq!(formula_in(&layout, &card), "=Pantry");
+    }
+
+    #[test]
+    fn an_open_layout_follows_a_rename_and_its_undo() {
+        // B-489: Food is renamed to Groceries and Undo takes it back, while
+        // the layout is arranged and has an edit of the user's.
+        let (mut layout, card, seen) = session_on_formula("='Food'");
+        layout.editor.nudge(&card, 0, 1).unwrap();
+        let mut followed = seen.clone();
+        let groceries = rewritten(&seen, "='Food'", "=Groceries");
+        assert!(follow_refresh(Some(&mut layout), &mut followed, groceries));
+        assert_eq!(formula_in(&layout, &card), "=Groceries");
+        // Undo of the rename brings the stored dashboard back as it was.
+        assert!(follow_refresh(
+            Some(&mut layout),
+            &mut followed,
+            seen.clone()
+        ));
+        assert_eq!(formula_in(&layout, &card), "='Food'");
+        assert_eq!(followed, seen);
+        // The user's own edit stays, and its Undo gives the working formula
+        // too, so Done never writes the stale one back.
+        assert!(layout.editor.has_changes());
+        layout.editor.undo().unwrap();
+        assert_eq!(formula_in(&layout, &card), "='Food'");
+        assert!(!layout.editor.has_changes());
     }
 }

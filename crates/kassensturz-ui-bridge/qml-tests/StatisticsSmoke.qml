@@ -346,6 +346,8 @@ Kirigami.ApplicationWindow {
                     window.check(board.formulaProblem(both, "Fast food@\"last 0 days\"") === "", "a period out of range is not told as a name");
                     window.check(board.periodProblem("Fast food@\"last 0 days\"").code === "report.formula-period-count", "a period out of range has the formula reader's reason");
                     window.check(board.formulaProblem(both, "Nonsense + 1") !== "", "a name that is none is still told");
+                    window.check(board.formulaProblem(both, "'Salary'") === "", "a name the book knows but the board does not is not told (B-478)");
+                    window.check(board.formulaProblem(both, "'Salary > Salary'") === "", "a path the book knows is not told (B-478)");
                     // The field says why, and Finish waits (B-351).
                     window.check(!board.periodWrong, "a good period does not hold Finish back");
                     board.setColumnFormula(both, "Fast food@\"last 0 days\"");

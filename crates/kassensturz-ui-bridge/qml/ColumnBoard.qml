@@ -428,7 +428,7 @@ ColumnLayout {
                 if (!known.includes(word.toUpperCase())) {
                     return i18nContext.i18nc("@info a mistake in a formula; %1 is what was typed", "“%1” is not a function. The functions are %2.", word, known.join(", "));
                 }
-            } else if (!names.some(name => name.includes(word.toLowerCase()))) {
+            } else if (!names.some(name => name.includes(word.toLowerCase())) && !formulaBook.nameKnown(word)) {
                 return i18nContext.i18nc("@info a mistake in a formula; %1 is what was typed", "“%1” is not the name of a column, category or group. Pick one from the suggestions.", word);
             }
         }
@@ -439,7 +439,7 @@ ColumnLayout {
         for (const found of matches(withoutPeriods, /"([^"]+)"|'((?:[^']|'')+)'/g)) {
             const typed = found[1] ?? found[2].replace(/''/g, "'");
             const word = typed.toLowerCase();
-            if (!names.some(name => name.includes(word))) {
+            if (!names.some(name => name.includes(word)) && !formulaBook.nameKnown(typed)) {
                 return i18nContext.i18nc("@info a mistake in a formula; %1 is what was typed", "“%1” is not the name of a column, category or group. Pick one from the suggestions.", typed);
             }
         }

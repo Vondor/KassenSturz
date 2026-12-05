@@ -269,3 +269,60 @@ fn moves_new_namesakes_and_renamed_groups_keep_what_a_formula_names() {
     .unwrap();
     assert_eq!(book.view(card).unwrap().document, before);
 }
+
+/// A dashboard session holding one number card with `formula`.
+fn session_with(formula: &str) -> (Editor, String) {
+    let mut editor = Editor::new(Document::default_overview().unwrap()).unwrap();
+    let id = editor
+        .add(Component::new(ComponentType::KpiCard, "income_expense_by_month").unwrap())
+        .unwrap();
+    editor
+        .change(&id, |component| {
+            component.set("measure", Setting::Word(FORMULA_MEASURE.into()))?;
+            component.set("formula", Setting::Text(formula.into()))
+        })
+        .unwrap();
+    (editor, id)
+}
+
+fn formula_of(document: &Document, id: &str) -> String {
+    let entry = document
+        .entries
+        .iter()
+        .find(|entry| entry.id == id)
+        .unwrap();
+    let Item::Component(component) = &entry.item else {
+        panic!("not a component");
+    };
+    match component.get("formula") {
+        Some(Setting::Text(text)) => text.clone(),
+        other => panic!("no formula: {other:?}"),
+    }
+}
+
+#[test]
+fn an_open_session_follows_formulas_the_saved_dashboard_was_rewritten_to() {
+    // B-480: Undo of a rename rewrites the saved dashboard; a session that
+    // is open on it follows, and none of it counts as the user's edit.
+    let (mut editor, id) = session_with("='Groceries'");
+    let changed_by_user = editor.has_changes();
+    let before = editor.document().clone();
+    let mut after = before.clone();
+    for entry in &mut after.entries {
+        if entry.id == id {
+            let Item::Component(component) = &mut entry.item else {
+                unreachable!()
+            };
+            component
+                .set("formula", Setting::Text("='Food'".into()))
+                .unwrap();
+        }
+    }
+    assert!(editor.follow_stored_formulas(&before, &after));
+    assert_eq!(formula_of(editor.document(), &id), "='Food'");
+    assert_eq!(editor.has_changes(), changed_by_user);
+    // The user's own edit of the same formula is left alone.
+    let (mut edited, id) = session_with("='Mine'");
+    assert!(!edited.follow_stored_formulas(&before, &after));
+    assert_eq!(formula_of(edited.document(), &id), "='Mine'");
+}

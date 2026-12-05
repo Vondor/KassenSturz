@@ -20,6 +20,7 @@ use crate::filter::{Dimension, check_list};
 use crate::grid::{
     self, COLUMNS, LAST_ROW, MAX_ROWS, Size, first_free, is_box, push_down, refused,
 };
+use crate::schema::{Kind as PropertyKind, Setting};
 use crate::{
     Component, ComponentType, Document, Entry, Filters, Frame, Item, MAX_COMPONENTS, ReportError,
     is_period_word,
@@ -172,6 +173,70 @@ fn new_id(entries: &[Entry]) -> String {
         .unwrap_or_default()
 }
 
+/// One formula of a saved dashboard: its component, property and, for a
+/// column, which, with its text.
+type FormulaSlot = (String, &'static str, Option<usize>, String);
+
+/// The formulas of the components of `entries`.
+fn formula_slots(entries: &[Entry]) -> Vec<FormulaSlot> {
+    let mut slots = Vec::new();
+    for entry in entries {
+        let Item::Component(component) = &entry.item else {
+            continue;
+        };
+        for (property, setting) in component.settings() {
+            match (property.kind, setting) {
+                (PropertyKind::Formula, Setting::Text(text)) => {
+                    slots.push((entry.id.clone(), property.key, None, text.clone()));
+                }
+                (PropertyKind::Columns, Setting::Columns(list)) => {
+                    for (at, column) in list.iter().enumerate() {
+                        slots.push((
+                            entry.id.clone(),
+                            property.key,
+                            Some(at),
+                            column.formula.clone(),
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    slots
+}
+
+/// Writes `to` into every slot of `entries` that still holds `from`;
+/// whether anything changed.
+fn rewrite_formulas(entries: &mut [Entry], changes: &[(FormulaSlot, String)]) -> bool {
+    let mut changed = false;
+    for ((id, key, column, from), to) in changes {
+        let Some(Item::Component(component)) = entries
+            .iter_mut()
+            .find(|entry| &entry.id == id)
+            .map(|entry| &mut entry.item)
+        else {
+            continue;
+        };
+        let setting = match (column, component.get(key)) {
+            (None, Some(Setting::Text(text))) if text == from => Setting::Text(to.clone()),
+            (Some(at), Some(Setting::Columns(list))) => {
+                let mut list = list.clone();
+                match list.get_mut(*at) {
+                    Some(one) if &one.formula == from => one.formula.clone_from(to),
+                    _ => continue,
+                }
+                Setting::Columns(list)
+            }
+            _ => continue,
+        };
+        if component.set(key, setting).is_ok() {
+            changed = true;
+        }
+    }
+    changed
+}
+
 impl Editor {
     /// Starts arranging a dashboard. A view, a dashboard with more than
     /// [`MAX_COMPONENTS`] components or one whose frames fail
@@ -191,6 +256,36 @@ impl Editor {
             undo: VecDeque::new(),
             redo: Vec::new(),
         })
+    }
+
+    /// Follows a change of the saved dashboard this session started from
+    /// that only rewrote formulas, for example saved formulas following a
+    /// category rename or Undo of it (D-1021, B-480): a formula of the saved
+    /// dashboard that went from one text to another is written the same way
+    /// where this session still has the old text, in the dashboard, its
+    /// undo and redo and its start, so nothing counts as an edit of the
+    /// user's. Gives whether anything changed.
+    pub fn follow_stored_formulas(&mut self, before: &Document, after: &Document) -> bool {
+        let was = formula_slots(&before.entries);
+        let now = formula_slots(&after.entries);
+        let changes: Vec<(FormulaSlot, String)> = was
+            .into_iter()
+            .filter_map(|slot| {
+                let new = now
+                    .iter()
+                    .find(|other| other.0 == slot.0 && other.1 == slot.1 && other.2 == slot.2)?;
+                (new.3 != slot.3 && !new.3.is_empty()).then(|| (slot, new.3.clone()))
+            })
+            .collect();
+        if changes.is_empty() {
+            return false;
+        }
+        let changed = rewrite_formulas(&mut self.document.entries, &changes);
+        rewrite_formulas(&mut self.start, &changes);
+        for step in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            rewrite_formulas(&mut step.entries, &changes);
+        }
+        changed
     }
 
     /// The dashboard as it is now.

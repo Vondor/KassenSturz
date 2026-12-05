@@ -561,7 +561,18 @@ ColumnLayout {
 
             function stickToEnd() {
                 if (followEnd) {
-                    Qt.callLater(() => positionViewAtEnd());
+                    Qt.callLater(() => {
+                        // A last message taller than the list (a notice
+                        // with its data list below) would scroll its top,
+                        // and the "Open the AI settings" link, out of view:
+                        // show its start instead (B-482).
+                        const last = count > 0 ? itemAtIndex(count - 1) : null;
+                        if (last && last.height > height) {
+                            positionViewAtIndex(count - 1, ListView.Beginning);
+                        } else {
+                            positionViewAtEnd();
+                        }
+                    });
                 }
             }
 

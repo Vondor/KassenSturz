@@ -32,6 +32,10 @@ QtObject {
         return {id: id};
     }
 
+    // The real object writes the formulas the saved views were rewritten to
+    // into an unsaved statistic; the fake rewrites nothing (B-485).
+    function followFormulas(component) { return component; }
+
     function open(id) {
         const v = store[find(id)];
         return v ? {id: v.id, name: v.name, period: v.period, component: v.component} : {code: "input.no-such-entry"};

@@ -798,8 +798,22 @@ Kirigami.ApplicationWindow {
         accountRegister.refresh();
         plannedPayments.refresh();
         savedViews.refresh();
+        followStatisticDraft();
         dashboardLayout.refresh();
         changeHistory.refresh();
+    }
+
+    // The statistic left unfinished in the Builder follows the formulas the
+    // saved views were rewritten to, such as by Undo of a category rename
+    // (B-485).
+    function followStatisticDraft() {
+        if (statisticDraft.component === undefined) {
+            return;
+        }
+        const followed = savedViews.followFormulas(statisticDraft.component);
+        if (followed !== statisticDraft.component) {
+            statisticDraft = Object.assign({}, statisticDraft, {component: followed});
+        }
     }
 
     // An account was added: only what lists accounts or counts money reads

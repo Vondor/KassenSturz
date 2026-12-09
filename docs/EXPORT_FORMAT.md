@@ -2,7 +2,7 @@
 
 The complete export holds a whole KassenSturz book in one JSON file (D-029, D-100). It is the stable way to move a book's data: into a new book, to another program, or from a development build of the Alpha to the Beta (D-045, D-046, D-536). Unlike the book file itself (`docs/BOOK_FORMAT.md`), this format is meant to be read and written by other programs, so it changes only with a new [version](#versions).
 
-**Status: version 16** (D-827). Versions 1 to 15 are read as [described below](#versions).
+**Status: version 17** (D-1025). Versions 1 to 16 are read as [described below](#versions).
 
 In the command-line tool, `export FILE --format book` writes it and `create --from FILE` makes a new book from it. In code, `BookExport` (ID `book`) in `kassensturz-export` writes it, `read_book` reads it, and `export_book` and `fill_book` in `kassensturz-pipeline` connect it to a book.
 
@@ -51,8 +51,9 @@ Left out is the **change history** (D-032, D-066). It belongs to the book file, 
 | 14 | The file lists the `schedules`: the planned payments, each with the occurrences that were matched to an entry or skipped (US7, D-769). |
 | 15 | The file lists the `recurring_moves`: the monthly moves between the user's own accounts that the user asked to be joined by themselves (US7, B-263, D-749). Before, a book moved through the complete export lost them. |
 | 16 | A Rule has `tags` it adds; a transaction says which of its tags a Rule added (`tags_by_rule`) and which tags the user took off it by hand (`tags_taken_off`), so the Rules never put those back (D-827, D-828). |
+| 17 | A transaction says whether the user `locked` it, so no Rule and no change the AI prepares touches it (D-1018, D-1025). Before, a book moved through the complete export lost every lock (B-490). |
 
-An older file is read as version 16 without what came later: a version 15 file has no tags on Rules and every tag on a transaction counts as the user's, and a version 15 Rule with `tags`, or a version 15 transaction with `tags_by_rule` or `tags_taken_off`, is refused; a version 14 file has no remembered monthly moves, and a version 14 file with `recurring_moves` is refused; a version 13 file has no planned payments, and a version 13 file with `schedules` is refused; a version 12 transaction has no tags on the whole, and a version 12 transaction with `tags` is refused; a version 11 budget's `categories` and `accounts` are read as one set from its `first_day`, and a version 11 budget with `counts`, or a version 12 budget with `categories` or `accounts`, is refused; a version 10 budget has no name, and a version 10 budget with `name` is refused; a version 9 budget's months are calendar months, and a version 9 budget with `salary_day` is refused; a version 8 budget's `category` is read as a list of that one category with no accounts, and a version 8 budget with `categories` or `accounts` is refused; a version 1 file with a part's `original` key or a rate from `changeover` in it is refused, so is a version 1 or 2 file with a part's `date` or `payee` key, so is a version 1 to 3 file with any key of version 4, and so is a version 1 to 4 file with `bank_links`, and so is a version 1 to 5 file with `views`, and so is a version 1 to 6 file with `groups` or `hidden_categories`, and so is a version 1 to 7 file with `budgets` (`export.unknown-value`, `export.bad-value`). A version 4 file must have all three lists of version 4, a version 5 file the `bank_links` list too, a version 6 file the `views` list too, a version 7 file the `groups` and `hidden_categories` lists too, and a version 8 file the `budgets` list too, a version 14 file the `schedules` list too, and a version 15 file the `recurring_moves` list too, even when they are empty (`export.missing-value`).
+An older file is read as version 17 without what came later: a version 16 file has no locked transactions, and a version 16 transaction with `locked` is refused; a version 15 file has no tags on Rules and every tag on a transaction counts as the user's, and a version 15 Rule with `tags`, or a version 15 transaction with `tags_by_rule` or `tags_taken_off`, is refused; a version 14 file has no remembered monthly moves, and a version 14 file with `recurring_moves` is refused; a version 13 file has no planned payments, and a version 13 file with `schedules` is refused; a version 12 transaction has no tags on the whole, and a version 12 transaction with `tags` is refused; a version 11 budget's `categories` and `accounts` are read as one set from its `first_day`, and a version 11 budget with `counts`, or a version 12 budget with `categories` or `accounts`, is refused; a version 10 budget has no name, and a version 10 budget with `name` is refused; a version 9 budget's months are calendar months, and a version 9 budget with `salary_day` is refused; a version 8 budget's `category` is read as a list of that one category with no accounts, and a version 8 budget with `categories` or `accounts` is refused; a version 1 file with a part's `original` key or a rate from `changeover` in it is refused, so is a version 1 or 2 file with a part's `date` or `payee` key, so is a version 1 to 3 file with any key of version 4, and so is a version 1 to 4 file with `bank_links`, and so is a version 1 to 5 file with `views`, and so is a version 1 to 6 file with `groups` or `hidden_categories`, and so is a version 1 to 7 file with `budgets` (`export.unknown-value`, `export.bad-value`). A version 4 file must have all three lists of version 4, a version 5 file the `bank_links` list too, a version 6 file the `views` list too, a version 7 file the `groups` and `hidden_categories` lists too, and a version 8 file the `budgets` list too, a version 14 file the `schedules` list too, and a version 15 file the `recurring_moves` list too, even when they are empty (`export.missing-value`).
 
 ## The top level
 
@@ -82,7 +83,7 @@ An older file is read as version 16 without what came later: a version 15 file h
 | Key | Value |
 |---|---|
 | `format` | Always `"kassensturz-book"`. A JSON file without it isn't a complete export (`export.not-a-book`). |
-| `version` | The [version](#versions) of the format: `15`. |
+| `version` | The [version](#versions) of the format: `17`. |
 | `settings` | The book's [settings](#settings). |
 | `currencies` | The [currencies](#currencies) the book uses. |
 | `institutions` | The [banks](#banks) the accounts are held at. Version 4 and later. |
@@ -344,6 +345,7 @@ One object per transaction, sorted by booking date and ID.
 | `currency` | The currency the transaction balances in (D-043). |
 | `note` | What the user noted about the whole transaction, or `null`. Version 4 and later. |
 | `entered` | The day it was entered into the book, if known, or `null`. Version 4 and later. |
+| `locked` | `true` if the user locked it: no Rule changes it and the AI can't prepare a change to it, though the user still can by hand (D-1018). `false`, `null` or left out: not locked. Version 17 and later (D-1025). |
 | `tags` | The [tags](#tags) on the whole transaction, by ID, in the user's order, each once: every part counts for them too (D-713). At most 20 (`store.tag-too-many`, `transaction`). May be left out when empty. Version 13 and later (D-712). |
 | `tags_by_rule` | The tags of `tags` that a Rule added: objects with `tag`, the tag's ID, and `rule`, the Rule's ID, or `null` if that Rule was removed since. The other tags in `tags` the user added. May be left out when empty. Version 16 and later (D-827). |
 | `tags_taken_off` | The IDs of the tags the user took off the whole transaction by hand, which the Rules never put back. A tag here is not in `tags`. May be left out when empty. Version 16 and later (D-827). |
@@ -385,7 +387,7 @@ A book with one account, one category in one group, and one transaction:
 ```json
 {
   "format": "kassensturz-book",
-  "version": 16,
+  "version": 17,
   "settings": {"rounding_mode": "half_away_from_zero", "history_keep_days": 30},
   "currencies": [
     {"code": "EUR", "minor_digits": 2}
@@ -425,6 +427,7 @@ A book with one account, one category in one group, and one transaction:
       "currency": "EUR",
       "note": null,
       "entered": null,
+      "locked": false,
       "tags": [],
       "tags_by_rule": [],
       "tags_taken_off": [],

@@ -56,8 +56,9 @@ pub const FORMAT: &str = "kassensturz-book";
 /// decided about their occurrences (US7, D-769), version 15 the remembered
 /// monthly moves (US7, B-263), version 16 the tags Rules add, which Rule
 /// added a tag to a transaction, and the tags the user took off one
-/// (D-827, D-828).
-pub const VERSION: u64 = 16;
+/// (D-827, D-828), version 17 which transactions the user locked (D-1018,
+/// B-490, D-1025).
+pub const VERSION: u64 = 17;
 
 /// How deep Rules can sit inside each other in the file: a top-level Rule is
 /// at depth 1. Deeper trees are refused when writing and reading, so a file
@@ -94,6 +95,10 @@ pub struct BookData {
     /// The tags the user took off a transaction, which no Rule puts back
     /// (D-827).
     pub tags_taken_off: Vec<(TransactionId, TagId)>,
+    /// The transactions the user locked, which no Rule and no change the AI
+    /// prepares touches (D-1018). Version 17 and later; an older file has
+    /// none (B-490, D-1025).
+    pub locked_transactions: Vec<TransactionId>,
     /// The banks and other institutions the accounts are at (D-132).
     pub institutions: Vec<Institution>,
     /// The payees, with what the user keeps about them (D-132).
@@ -426,6 +431,7 @@ struct BookWriter {
     marks: HashMap<SplitId, Option<RuleId>>,
     by_rule: HashMap<(TransactionId, TagId), Option<RuleId>>,
     taken_off: HashMap<TransactionId, Vec<TagId>>,
+    locked: HashSet<TransactionId>,
 }
 
 impl BookWriter {
@@ -453,6 +459,7 @@ impl BookWriter {
                     taken_off
                 },
             ),
+            locked: book.locked_transactions.iter().copied().collect(),
         }
     }
 
@@ -687,6 +694,10 @@ impl BookWriter {
             ("currency", Json::text(transaction.currency().as_str())),
             ("note", Json::optional_text(transaction.note())),
             ("entered", Json::optional_date(transaction.entered_on())),
+            (
+                "locked",
+                Json::Bool(self.locked.contains(&transaction.id())),
+            ),
             (
                 "tags",
                 Json::List(

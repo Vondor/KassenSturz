@@ -342,6 +342,7 @@ fn fill(
         rule_marks: Vec::new(),
         tags_by_rule: Vec::new(),
         tags_taken_off: Vec::new(),
+        locked_transactions: Vec::new(),
         institutions,
         payees,
         tags,

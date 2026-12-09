@@ -727,6 +727,7 @@ pub(super) fn read_at_most(bytes: &[u8], max: u64) -> Result<BookData> {
         rule_marks,
         tags_by_rule: reader.tags_by_rule,
         tags_taken_off: reader.tags_taken_off,
+        locked_transactions: reader.locked_transactions,
         institutions,
         payees,
         tags,
@@ -760,6 +761,8 @@ struct Reader {
     tags_by_rule: Vec<TagByRule>,
     /// The tags the user took off transactions, from version 16 (D-827).
     tags_taken_off: Vec<(TransactionId, TagId)>,
+    /// The transactions the user locked, from version 17 (D-1018, B-490).
+    locked_transactions: Vec<TransactionId>,
 }
 
 impl Reader {
@@ -822,6 +825,9 @@ impl Reader {
         }
         if self.version >= 16 {
             keys.extend(["tags_by_rule", "tags_taken_off"]);
+        }
+        if self.version >= 17 {
+            keys.push("locked");
         }
         let transaction = Object::new(value, path, &keys)?;
         let id = TransactionId::from_bytes(transaction.id("id")?);
@@ -890,6 +896,14 @@ impl Reader {
                     self.tags_taken_off.push((id, tag));
                 }
             }
+        }
+        // From version 17 (D-1018, B-490): whether the user locked it. Left
+        // out means not locked.
+        if self.version >= 17
+            && transaction.optional("locked").is_some()
+            && transaction.boolean("locked")?
+        {
+            self.locked_transactions.push(id);
         }
         let mut splits = Vec::new();
         for (value, path) in transaction.list("parts")? {

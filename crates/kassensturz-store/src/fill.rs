@@ -233,6 +233,35 @@ impl Book {
             Ok(())
         })
     }
+
+    /// Locks the transaction with this ID in a new book being filled, as
+    /// the book the data came from had it (D-1018, B-490, D-1025). Like
+    /// the other marks, it is part of making the book, so the change
+    /// history stays empty.
+    ///
+    /// # Panics
+    ///
+    /// Outside [`Book::fill_new`].
+    pub fn restore_transaction_locked(
+        &mut self,
+        transaction: TransactionId,
+    ) -> Result<(), StoreError> {
+        assert!(
+            self.filling,
+            "only a new book being filled takes marks this way"
+        );
+        self.as_one_action(Action::LockTransaction, |book| {
+            let changed = book.conn.execute(
+                "UPDATE transactions SET locked = 1 WHERE id = ?1",
+                [transaction.to_bytes()],
+            )?;
+            if changed == 1 {
+                Ok(())
+            } else {
+                Err(StoreError::UnknownTransaction(transaction))
+            }
+        })
+    }
 }
 
 #[cfg(test)]

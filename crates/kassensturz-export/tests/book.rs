@@ -394,6 +394,7 @@ fn sample() -> BookData {
             TransactionId::from_bytes(id(70)),
             TagId::from_bytes(id(84)),
         )],
+        locked_transactions: vec![TransactionId::from_bytes(id(34))],
         institutions: vec![Institution {
             id: InstitutionId::from_bytes(id(bank)),
             name: "Musterbank \"Musterstadt\"".into(),
@@ -758,6 +759,7 @@ fn values_that_may_be_empty_can_be_left_out() {
             rule_marks: vec![],
             tags_by_rule: vec![],
             tags_taken_off: vec![],
+            locked_transactions: vec![],
             institutions: Vec::new(),
             payees: Vec::new(),
             tags: Vec::new(),
@@ -790,10 +792,24 @@ fn without_recurring_moves(file: &str) -> String {
     format!("{before}{after}")
 }
 
-/// `file`, a golden file, without what version 16 added (D-827): the tags
-/// of each Rule, and on each transaction which tags a Rule added and which
-/// the user took off.
+/// `file`, a golden file, as version 16 has it: without what version 17
+/// added, whether each transaction is locked (D-1018, B-490).
+fn without_locks(file: &str) -> String {
+    let older = file.replacen("\"version\": 17", "\"version\": 16", 1);
+    assert_ne!(older, file, "a file of version 17");
+    older
+        .split('\n')
+        .filter(|line| !line.trim_start().starts_with("\"locked\":"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `file`, a golden file, as version 15 has it (but still saying version
+/// 16): without the locks of version 17, and without what version 16 added
+/// (D-827): the tags of each Rule, and on each transaction which tags a
+/// Rule added and which the user took off.
 fn without_rule_tags(file: &str) -> String {
+    let file = without_locks(file);
     let lines: Vec<&str> = file.split('\n').collect();
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
@@ -835,7 +851,7 @@ fn rule_tags_come_with_version_16() {
     let read = read_book(older.as_bytes()).expect("read");
     assert!(read.tags_by_rule.is_empty() && read.tags_taken_off.is_empty());
     assert!(read.rules[0].sub_rules[0].rule.actions.tags.is_empty());
-    let with_keys = file.replacen("\"version\": 16", "\"version\": 15", 1);
+    let with_keys = without_locks(&file).replacen("\"version\": 16", "\"version\": 15", 1);
     assert!(read_book(with_keys.as_bytes()).is_err());
 
     // A mark names a tag its transaction carries, once; a tag taken off is
@@ -880,6 +896,58 @@ fn rule_tags_come_with_version_16() {
     ));
 }
 
+/// Version 17 says which transactions the user locked (D-1018, B-490,
+/// D-1025): a book moved through the complete export keeps them. An older
+/// file has none and refuses the key; `locked` left out or `null` means
+/// not locked, and anything but yes or no is refused.
+#[test]
+fn locks_come_with_version_17() {
+    let file = golden();
+    let book = read_book(file.as_bytes()).expect("read");
+    assert_eq!(book.locked_transactions, sample().locked_transactions);
+    assert_eq!(book.locked_transactions.len(), 1);
+    assert!(file.contains("\"locked\": true"));
+    assert!(file.contains("\"locked\": false"));
+
+    // A file of version 16 has no locks, and refuses the key.
+    let older = without_locks(&file);
+    let read = read_book(older.as_bytes()).expect("read");
+    assert!(read.locked_transactions.is_empty());
+    assert_eq!(
+        read,
+        BookData {
+            locked_transactions: Vec::new(),
+            ..book.clone()
+        }
+    );
+    let with_key = file.replacen("\"version\": 17", "\"version\": 16", 1);
+    assert!(matches!(
+        read_book(with_key.as_bytes()),
+        Err(ExportError::UnknownValue { .. })
+    ));
+
+    // Left out or null, a transaction is not locked.
+    let left_out = file
+        .split('\n')
+        .filter(|line| line.trim_start() != "\"locked\": true,")
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_ne!(left_out, file);
+    let read = read_book(left_out.as_bytes()).expect("read");
+    assert!(read.locked_transactions.is_empty());
+    let null = file.replacen("\"locked\": true", "\"locked\": null", 1);
+    let read = read_book(null.as_bytes()).expect("read");
+    assert!(read.locked_transactions.is_empty());
+    let text = file.replacen("\"locked\": true", "\"locked\": \"yes\"", 1);
+    assert!(matches!(
+        read_book(text.as_bytes()),
+        Err(ExportError::BadValue {
+            expected: Expected::YesOrNo,
+            ..
+        })
+    ));
+}
+
 /// The golden file with `from` replaced by `to`, once.
 fn changed(from: &str, to: &str) -> Vec<u8> {
     let file = golden();
@@ -906,13 +974,13 @@ fn what_is_not_a_complete_export_is_refused() {
     assert_eq!(read_book(b"[1, 2]"), Err(ExportError::NotABook));
     assert_eq!(read_book(b"{\"name\": \"x\"}"), Err(ExportError::NotABook));
     assert_eq!(
-        read_book(&changed("\"version\": 16", "\"version\": 17")),
-        Err(ExportError::NewerVersion { version: 17 })
+        read_book(&changed("\"version\": 17", "\"version\": 18")),
+        Err(ExportError::NewerVersion { version: 18 })
     );
     for version in ["\"2\"", "0", "-1", "2.5"] {
         assert_eq!(
             read_book(&changed(
-                "\"version\": 16",
+                "\"version\": 17",
                 &format!("\"version\": {version}")
             )),
             bad("version", Expected::Number),

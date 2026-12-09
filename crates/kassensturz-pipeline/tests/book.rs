@@ -720,6 +720,49 @@ fn a_book_comes_back_from_its_export_as_it_was() {
     assert_eq!(copy.history().expect("read"), vec![]);
 }
 
+/// A locked transaction stays locked in a book made from the complete
+/// export (D-1018, B-490, D-1025), without an entry in the new book's
+/// history, and the Rules leave it alone there too.
+#[test]
+fn a_locked_transaction_stays_locked_through_the_export() {
+    let mut book = household();
+    let locked = book.transactions().expect("read")[0].id();
+    assert!(book.set_transaction_locked(locked, true).expect("locked"));
+    let data = complete(&book);
+    assert_eq!(data.locked_transactions, vec![locked]);
+
+    let file = export(&BookExport, &ExportData::Book(data.clone())).expect("written");
+    let read = read_book(&file).expect("read back");
+    assert_eq!(read.locked_transactions, vec![locked]);
+    let mut copy = Book::create_in_memory().expect("book created");
+    fill_book(&mut copy, &read).expect("filled");
+    assert_eq!(
+        copy.locked_transactions().expect("read"),
+        book.locked_transactions().expect("read")
+    );
+    assert!(copy.transaction_locked(locked).expect("read"));
+    assert_eq!(copy.history().expect("read"), vec![]);
+    assert_eq!(complete(&copy), data);
+    // The user can still unlock it there, as one change.
+    assert!(
+        copy.set_transaction_locked(locked, false)
+            .expect("unlocked")
+    );
+    assert_eq!(copy.history().expect("read").len(), 1);
+
+    // A lock on a transaction the data doesn't have is refused, and the
+    // book stays empty.
+    let unknown = kassensturz_core::TransactionId::from_bytes([7; 16]);
+    let mut wrong = data;
+    wrong.locked_transactions.push(unknown);
+    let mut other = Book::create_in_memory().expect("book created");
+    assert!(matches!(
+        fill_book(&mut other, &wrong),
+        Err(StoreError::UnknownTransaction(id)) if id == unknown
+    ));
+    assert!(other.is_empty().expect("read"));
+}
+
 #[test]
 fn a_book_that_keeps_its_history_forever_says_so() {
     let mut book = Book::create_in_memory().expect("book created");

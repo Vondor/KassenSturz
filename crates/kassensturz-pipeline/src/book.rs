@@ -58,6 +58,11 @@ pub fn export_book(book: &Book) -> Result<ExportData, StoreError> {
             taken_off.sort_unstable();
             taken_off
         },
+        locked_transactions: {
+            let mut locked: Vec<_> = book.locked_transactions()?.into_iter().collect();
+            locked.sort_unstable();
+            locked
+        },
         institutions: book.institutions()?,
         bank_links: book.bank_links()?,
         views: book
@@ -144,6 +149,9 @@ pub fn fill_book(book: &mut Book, data: &BookData) -> Result<(), StoreError> {
         }
         for &(transaction, tag) in &data.tags_taken_off {
             book.restore_tag_taken_off(transaction, tag)?;
+        }
+        for &transaction in &data.locked_transactions {
+            book.restore_transaction_locked(transaction)?;
         }
         // After the transactions, which matched occurrences name, and
         // before the accounts are closed.
